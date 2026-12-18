@@ -51,9 +51,9 @@ object BackendClient {
             level = HttpLoggingInterceptor.Level.BASIC
         }
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
             .addInterceptor(logger)
             .build()
     }
@@ -120,7 +120,7 @@ object BackendClient {
         }
         return ApiErrorResponse(
             success = false,
-            message = "Backend returned HTTP ${response.code()}",
+            message = "Unable to complete request (status ${response.code()})",
             errorCode = "HTTP_${response.code()}",
             details = emptyList(),
         )

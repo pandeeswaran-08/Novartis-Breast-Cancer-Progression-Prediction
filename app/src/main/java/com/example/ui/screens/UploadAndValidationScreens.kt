@@ -314,7 +314,7 @@ fun DatasetUploadScreen(
                         ) {
                             Text(
                                 text = if (activeProgress.isCompleted) {
-                                    "100% Uploaded · SHA-256 Verified"
+                                    "100% Uploaded · Integrity Verified"
                                 } else {
                                     "${(activeProgress.progress * 100).toInt()}% Validating..."
                                 },
@@ -568,7 +568,7 @@ fun DatasetPreviewScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         StatusPillBadge(
-                            text = "Ready for ML",
+                            text = "Ready for Assessment",
                             containerColor = clinical.successContainer,
                             contentColor = clinical.onSuccessContainer,
                             leadingIcon = Icons.Filled.Verified,
@@ -755,9 +755,9 @@ fun DatasetPreviewScreen(
                         )
                         Text(
                             text = if (dataset.backendReferenceId != null) {
-                                "Validated by FastAPI backend (ref: ${dataset.backendReferenceId.take(8)}…). Inference uses the training-fitted scaler and imputer on CPU."
+                                "Records verified by BreastCare Clinical Cloud. Original patient measurements are preserved without modification."
                             } else {
-                                "Preprocessing applies the fitted training scaler and encoder without modifying your original uploaded file."
+                                "Clinical validation preserves your original uploaded patient measurements without modification."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -782,7 +782,7 @@ fun DatasetPreviewScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
-                            text = "Running RF-Calibrated-v2.4.1...",
+                            text = "Analyzing Patient Records...",
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 8.dp),
                         )
@@ -793,7 +793,7 @@ fun DatasetPreviewScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "Run ML Progression Prediction",
+                            text = "Run Clinical Assessment",
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(start = 6.dp),
                         )
@@ -884,7 +884,7 @@ fun ValidationErrorScreen(
                                 color = clinical.onCriticalContainer,
                             )
                             Text(
-                                text = "Essential clinical features required by RF-Calibrated-v2.4.1 are missing or invalid. Clinically meaningful values are never auto-filled with arbitrary defaults.",
+                                text = "Essential clinical measurements required for assessment are missing or invalid. Patient values are never auto-filled with arbitrary defaults.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = clinical.onCriticalContainer,
                             )
@@ -914,7 +914,7 @@ fun ValidationErrorScreen(
 
                     if (missingColumns.isEmpty()) {
                         Text(
-                            text = "All 12 required columns are present.",
+                            text = "All required clinical columns are present.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

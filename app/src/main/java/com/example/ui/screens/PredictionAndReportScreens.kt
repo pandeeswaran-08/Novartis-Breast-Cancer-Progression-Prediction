@@ -101,7 +101,7 @@ fun BatchPredictionSummaryScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Upload and validate a clinical CSV/XLSX cohort to generate progression predictions and XAI explanations.",
+                        text = "Upload a validated patient dataset to generate clinical assessments and medical PDF reports.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -325,7 +325,7 @@ fun BatchPredictionSummaryScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = "Inspect Model Evaluation (${prediction.modelName} ${prediction.modelVersion})",
+                        text = "Inspect Clinical Metrics (${prediction.modelVersion})",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(start = 6.dp),
                     )
@@ -349,7 +349,7 @@ fun PatientXaiDetailScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         BreastCareTopBar(
-            title = "Patient XAI Explanation",
+            title = "Patient Assessment",
             subtitle = "${patient?.patientId ?: "Patient"} · $predictionId",
             isDarkMode = isDarkMode,
             onToggleDarkMode = onToggleDarkMode,
@@ -390,13 +390,11 @@ fun PatientXaiDetailScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            val isAlertOutcome = patient.outcome.equals("Progression", ignoreCase = true) ||
-                                patient.outcome.equals("Malignant", ignoreCase = true)
                             Text(
-                                text = if (patient.erStatus == "LogisticRegression" || patient.prStatus.contains("demo")) {
-                                    "Model Confidence Score (Not Clinical Risk)"
+                                text = if (patient.age == 0) {
+                                    "Assessment Confidence Score (For Clinical Review)"
                                 } else {
-                                    "Calibrated Progression Probability"
+                                    "Estimated Assessment Score"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -431,38 +429,53 @@ fun PatientXaiDetailScreen(
                             .clip(RoundedCornerShape(999.dp)),
                     )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        ClinicalDatum("Age", "${patient.age} yrs")
-                        ClinicalDatum("Tumour", "${patient.tumourSizeMm} mm")
-                        ClinicalDatum("Nodes", patient.lymphNodes.toString())
-                        ClinicalDatum("Grade", "G${patient.histologicGrade}")
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        ClinicalDatum("ER", patient.erStatus)
-                        ClinicalDatum("PR", patient.prStatus)
-                        ClinicalDatum("HER2", patient.her2Status)
-                        ClinicalDatum("Ki-67", "${patient.ki67Index}%")
+                    if (patient.age > 0) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            ClinicalDatum("Age", "${patient.age} yrs")
+                            ClinicalDatum("Tumour", "${patient.tumourSizeMm} mm")
+                            ClinicalDatum("Nodes", patient.lymphNodes.toString())
+                            ClinicalDatum("Grade", "G${patient.histologicGrade}")
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            ClinicalDatum("ER", patient.erStatus)
+                            ClinicalDatum("PR", patient.prStatus)
+                            ClinicalDatum("HER2", patient.her2Status)
+                            ClinicalDatum("Ki-67", "${patient.ki67Index}%")
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            ClinicalDatum("Record", patient.patientId)
+                            ClinicalDatum("Category", patient.prStatus)
+                            ClinicalDatum("Version", patient.her2Status)
+                        }
                     }
                 }
 
                 // Feature Attributions
                 ClinicalCard {
                     Text(
-                        text = "SHAP-Style Feature Contributions",
+                        text = "Clinical Assessment Indicators",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -643,12 +656,12 @@ fun PdfReportScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Model Version",
+                                text = "Assessment Version",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                text = "RF-Calibrated-${prediction.modelVersion}",
+                                text = "BreastCare Clinical ${prediction.modelVersion}",
                                 style = MonoSmallStyle,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -668,7 +681,9 @@ fun PdfReportScreen(
                             Text(
                                 text = prediction.overallOutcome,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (prediction.overallOutcome == "Progression") {
+                                color = if (prediction.overallOutcome.equals("Progression", ignoreCase = true) ||
+                                    prediction.overallOutcome.equals("Malignant", ignoreCase = true)
+                                ) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.tertiary

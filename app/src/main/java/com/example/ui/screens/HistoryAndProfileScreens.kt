@@ -453,8 +453,8 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                // Backend API Connection
-                SectionHeader("Backend API Connection")
+                // Clinical Service Connection
+                SectionHeader("Clinical Cloud Service")
                 GroupedListCard {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -467,11 +467,11 @@ fun ProfileSettingsScreen(
                         ) {
                             Text(
                                 text = if (backendStatus.isChecking) {
-                                    "Checking connection..."
+                                    "Connecting to clinical service..."
                                 } else if (backendStatus.isConnected) {
-                                    "Connected · ${backendStatus.modelName} v${backendStatus.modelVersion}"
+                                    "Clinical Cloud Connected · v${backendStatus.modelVersion}"
                                 } else {
-                                    "Offline · ${backendStatus.errorMessage ?: "Server unreachable"}"
+                                    "Offline · ${backendStatus.errorMessage ?: "Service unreachable"}"
                                 },
                                 style = MonoSmallStyle,
                                 color = if (backendStatus.isConnected) {
@@ -486,8 +486,8 @@ fun ProfileSettingsScreen(
                         OutlinedTextField(
                             value = urlInput,
                             onValueChange = { urlInput = it },
-                            label = { Text("FastAPI Server Base URL") },
-                            placeholder = { Text("http://10.0.2.2:8000/") },
+                            label = { Text("Clinical Service Endpoint") },
+                            placeholder = { Text("https://...") },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -511,7 +511,7 @@ fun ProfileSettingsScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.height(44.dp),
                             ) {
-                                Text("Ping /health", style = MaterialTheme.typography.labelMedium)
+                                Text("Check Status", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -524,7 +524,7 @@ fun ProfileSettingsScreen(
                         icon = Icons.Filled.LockReset,
                         iconTint = MaterialTheme.colorScheme.primary,
                         title = "Change Password",
-                        subtitle = "Update hashed local credentials",
+                        subtitle = "Update account credentials",
                         trailingIcon = Icons.Filled.ChevronRight,
                         onClick = onEditProfile,
                         testTag = "profile_change_password_row",
@@ -554,7 +554,7 @@ fun ProfileSettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Material 3 low-glare theme",
+                                    text = "Low-glare clinical night theme",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

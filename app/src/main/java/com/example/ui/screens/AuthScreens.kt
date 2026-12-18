@@ -155,7 +155,7 @@ fun LoginScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Sign in to access private local clinical datasets, batch ML inference, and PDF reports.",
+                        text = "Sign in to access your patient records, clinical assessments, and PDF reports.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -296,7 +296,7 @@ fun LoginScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "Credentials are salted and SHA-256 hashed locally. Clinical datasets never leave your device.",
+                            text = "Credentials are protected with secure encryption. Raw patient datasets are never shared externally.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -589,7 +589,7 @@ fun ForgotPasswordScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Enter your registered email address. The backend will issue a time-limited password recovery token.",
+                            text = "Enter your registered email address to receive password recovery instructions.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

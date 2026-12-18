@@ -177,7 +177,7 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.setBackendUrl(rawUrl)
             refreshBackendStatus()
-            _statusMessage.value = "Backend URL updated. Testing connection..."
+            _statusMessage.value = "Clinical service endpoint updated. Verifying connection..."
         }
     }
 

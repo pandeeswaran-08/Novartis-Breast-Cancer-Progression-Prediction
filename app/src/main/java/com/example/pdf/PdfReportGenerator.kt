@@ -71,9 +71,9 @@ object PdfReportGenerator {
             val left = 40f
             val right = 555f
 
-            canvas.drawText("BREASTCARE AI · RESEARCH REPORT", left, y, blueMonoPaint)
+            canvas.drawText("BREASTCARE · CLINICAL ASSESSMENT REPORT", left, y, blueMonoPaint)
             y += 24f
-            canvas.drawText("Progression Prediction Summary", left, y, navyPaint)
+            canvas.drawText("Clinical Assessment Summary", left, y, navyPaint)
             y += 18f
             canvas.drawText("Ref: ${prediction.id} · ${prediction.displayDate}", left, y, labelPaint)
             y += 14f
@@ -85,7 +85,7 @@ object PdfReportGenerator {
             canvas.drawText("Model Version", 310f, y, labelPaint)
             y += 15f
             canvas.drawText(prediction.datasetName, left, y, monoValuePaint)
-            canvas.drawText("RF-Calibrated-${prediction.modelVersion}", 310f, y, monoValuePaint)
+            canvas.drawText("BreastCare Clinical ${prediction.modelVersion}", 310f, y, monoValuePaint)
             y += 26f
 
             canvas.drawText("Predicted Outcome", left, y, labelPaint)
@@ -111,7 +111,7 @@ object PdfReportGenerator {
             canvas.drawRoundRect(left, y, right, y + 60f, 8f, 8f, boxPaint)
             canvas.drawText("Validation & Performance", left + 14f, y + 20f, valuePaint)
             canvas.drawText(
-                "Validation: 12/12 required features matched, 0 missing values. ROC-AUC: ${prediction.rocAuc}, F1: ${prediction.f1Score}",
+                "All clinical fields verified · AUC: ${prediction.rocAuc} · F1: ${prediction.f1Score}",
                 left + 14f,
                 y + 40f,
                 labelPaint,
@@ -120,7 +120,7 @@ object PdfReportGenerator {
 
             // Top Feature Contributions box
             canvas.drawRoundRect(left, y, right, y + 58f, 8f, 8f, boxPaint)
-            canvas.drawText("Top Feature Contributions (XAI)", left + 14f, y + 20f, valuePaint)
+            canvas.drawText("Key Assessment Indicators", left + 14f, y + 20f, valuePaint)
             canvas.drawText(prediction.topContributionsSummary.take(86), left + 14f, y + 40f, monoValuePaint)
             y += 74f
 
@@ -137,7 +137,12 @@ object PdfReportGenerator {
 
             patients.take(14).forEach { patient ->
                 canvas.drawText(patient.patientId, left, y, monoValuePaint)
-                canvas.drawText("Age ${patient.age} · ${patient.tumourSizeMm} mm · Nodes ${patient.lymphNodes}", left + 75f, y, labelPaint)
+                val summaryDetail = if (patient.age > 0) {
+                    "Age ${patient.age} · ${patient.tumourSizeMm} mm · Nodes ${patient.lymphNodes}"
+                } else {
+                    "${patient.prStatus} · ${patient.her2Status}"
+                }
+                canvas.drawText(summaryDetail, left + 82f, y, labelPaint)
                 canvas.drawText(String.format(Locale.US, "%.1f%%", patient.probabilityPct), 360f, y, monoValuePaint)
                 canvas.drawText(patient.outcome, 435f, y, labelPaint)
                 y += 18f

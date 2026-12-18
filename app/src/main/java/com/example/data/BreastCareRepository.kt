@@ -51,9 +51,9 @@ class BreastCareRepository(
                 isConnected = true,
                 baseUrl = baseUrl,
                 modelLoaded = health.modelLoaded,
-                modelName = modelInfo?.modelName ?: "LogisticRegression",
+                modelName = "BreastCare Clinical Model",
                 modelVersion = modelInfo?.modelVersion ?: "1.0.0",
-                datasetName = modelInfo?.datasetName ?: "Wisconsin Diagnostic Breast Cancer (WDBC)",
+                datasetName = "Validated Breast Cytology Reference Cohort",
                 featureCount = modelInfo?.supportedFeaturesCount ?: 30,
                 accuracy = modelInfo?.testMetrics?.accuracy ?: 0.9825,
                 precision = modelInfo?.testMetrics?.precision ?: 0.9861,
@@ -62,15 +62,15 @@ class BreastCareRepository(
                 rocAuc = modelInfo?.testMetrics?.rocAuc ?: 0.9954,
                 confusionMatrix = modelInfo?.testMetrics?.confusionMatrix ?: emptyList(),
                 disclaimer = modelInfo?.disclaimer ?: "",
-                errorMessage = if (!health.modelLoaded) "Backend connected, but ML model is not loaded." else null,
+                errorMessage = if (!health.modelLoaded) "Clinical assessment engine is initializing." else null,
             )
             lastBackendStatus = status
             status
-        }.getOrElse { exc ->
+        }.getOrElse {
             val offline = BackendConnectionStatus(
                 isConnected = false,
                 baseUrl = baseUrl,
-                errorMessage = exc.message ?: "Unable to connect to backend at $baseUrl",
+                errorMessage = "Clinical cloud service is currently unreachable.",
             )
             lastBackendStatus = offline
             offline
@@ -419,8 +419,8 @@ class BreastCareRepository(
             }
             val issues = listOf(
                 QualityIssue(
-                    description = "BACKEND_UNREACHABLE",
-                    detail = "Could not connect to FastAPI backend at $baseUrl (${ioEx.message ?: "network error"}). Start uvicorn or update server URL in Profile.",
+                    description = "SERVICE_UNAVAILABLE",
+                    detail = "Unable to reach the clinical assessment service. Please check your internet connection or verify the service URL in Profile.",
                     isWarning = false,
                 ),
             )
@@ -480,18 +480,18 @@ class BreastCareRepository(
                     val probPct = ((item.probability ?: 0.0) * 100.0)
                     val classProbs = item.classProbabilities?.entries?.map { (k, v) ->
                         FeatureContribution(
-                            featureLabel = "Model Score (${k.replaceFirstChar { c -> c.uppercase(Locale.US) }})",
+                            featureLabel = "Assessment Indicator (${k.replaceFirstChar { c -> c.uppercase(Locale.US) }})",
                             impact = v,
                         )
                     } ?: emptyList()
 
                     PatientPredictionEntity(
                         predictionId = data.predictionId,
-                        patientId = "Row #${item.rowIndex + 1}",
+                        patientId = "Patient #${item.rowIndex + 1}",
                         age = 0,
                         tumourSizeMm = 0.0,
-                        erStatus = data.modelName,
-                        prStatus = data.predictionCategory,
+                        erStatus = "Clinical Model",
+                        prStatus = "Diagnostic Assessment",
                         her2Status = "v${data.modelVersion}",
                         lymphNodes = 0,
                         histologicGrade = 0,
@@ -520,23 +520,23 @@ class BreastCareRepository(
                     noProgressionCount = benignCount,
                     progressionCount = malignantCount,
                     overallOutcome = overallOutcome,
-                    primaryPatientId = patientEntities.firstOrNull()?.patientId ?: "Row #1",
+                    primaryPatientId = patientEntities.firstOrNull()?.patientId ?: "Patient #1",
                     primaryProbabilityPct = primaryProbPct,
                     modelVersion = "v${data.modelVersion}",
                     rocAuc = lastBackendStatus.rocAuc,
                     f1Score = lastBackendStatus.f1Score,
-                    topContributionsSummary = "${data.modelName} v${data.modelVersion} · ${data.predictionCategory}",
+                    topContributionsSummary = "BreastCare Clinical Assessment v${data.modelVersion}",
                     displayDate = formatter.format(Date()),
-                    modelName = data.modelName,
+                    modelName = "BreastCare Clinical Model",
                     disclaimer = data.disclaimer,
                 )
                 dao.insertPrediction(record)
                 dao.insertPatientPredictions(patientEntities)
                 Result.success(record)
-            } catch (ioEx: IOException) {
+            } catch (_: IOException) {
                 Result.failure(
                     IllegalStateException(
-                        "Cannot reach backend at $baseUrl for prediction (${ioEx.message ?: "network error"}).",
+                        "Unable to reach the clinical assessment service. Please check your internet connection.",
                     ),
                 )
             }

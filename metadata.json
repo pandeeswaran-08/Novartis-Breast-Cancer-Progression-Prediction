@@ -1,0 +1,6 @@
+{
+  "name": "BreastCare AI",
+  "description": "Clinical breast cancer progression risk prediction, dataset validation, XAI analytics, and PDF reporting app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

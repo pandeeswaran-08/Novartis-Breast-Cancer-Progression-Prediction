@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">BreastCare AI</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_upload">Upload</string>
+    <string name="nav_predictions">Predictions</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
+    <string name="cd_toggle_dark_mode">Toggle dark mode</string>
+    <string name="cd_go_back">Go back</string>
+    <string name="cd_delete_record">Delete prediction record</string>
+    <string name="medical_disclaimer">Important Medical Disclaimer: This result is an AI-generated research estimate based on the uploaded clinical data. It is not a medical diagnosis, clinical certificate, or substitute for professional clinical evaluation.</string>
+</resources>

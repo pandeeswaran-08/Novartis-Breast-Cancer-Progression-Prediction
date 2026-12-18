@@ -13,6 +13,22 @@ from app.utils.response_handler import success_response
 router = APIRouter(tags=["Health"])
 
 
+@router.get("/", summary="Root service overview")
+async def root_status() -> dict:
+    """Provide basic service status and documentation links on the root path."""
+    settings = get_settings()
+    return success_response(
+        message="Novartis Breast Cancer Prediction Backend is running",
+        data={
+            "app_name": settings.APP_NAME,
+            "app_version": settings.APP_VERSION,
+            "model_loaded": model_loader.is_loaded(),
+            "health_url": "/health",
+            "docs_url": "/docs",
+        },
+    )
+
+
 @router.get("/health", summary="Check backend and model health")
 async def health_check() -> dict:
     """Return service health, model readiness, and non-sensitive configuration status."""

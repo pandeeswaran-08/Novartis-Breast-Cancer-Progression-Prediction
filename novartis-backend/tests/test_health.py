@@ -15,6 +15,10 @@ def test_backend_startup_and_health_endpoint(tmp_path, monkeypatch) -> None:
 
     app = create_application()
     with TestClient(app) as client:
+        root_resp = client.get("/")
+        assert root_resp.status_code == 200
+        assert root_resp.json()["success"] is True
+
         response = client.get("/health")
         assert response.status_code == 200
         body = response.json()
@@ -49,6 +53,10 @@ def test_health_when_model_fails_to_load(tmp_path, monkeypatch) -> None:
 
     app = create_application()
     with TestClient(app) as client:
+        root_resp = client.get("/")
+        assert root_resp.status_code == 200
+        assert root_resp.json()["success"] is True
+
         response = client.get("/health")
         assert response.status_code == 200
         body = response.json()

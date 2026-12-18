@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: novartis-breast-cancer-backend
+    runtime: python
+    plan: free
+    rootDir: novartis-backend
+    buildCommand: pip install --upgrade pip setuptools wheel && pip install --prefer-binary -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "5"
+      - key: MAX_DATASET_ROWS
+        value: "1000"
+      - key: UPLOAD_TTL_SECONDS
+        value: "900"
+      - key: MAX_CACHED_UPLOADS
+        value: "100"
+      - key: MODEL_PATH
+        value: app/models/breast_cancer_model.joblib
+      - key: MODEL_VERSION
+        value: "1.0.0"
+      - key: ENABLE_PREDICTION_HISTORY
+        value: "true"
+      - key: DATABASE_URL
+        value: app/database/predictions.db
+      - key: PREDICTION_RETENTION_DAYS
+        value: "30"

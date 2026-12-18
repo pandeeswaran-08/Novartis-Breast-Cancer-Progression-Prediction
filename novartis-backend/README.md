@@ -281,6 +281,30 @@ interface PredictionApiService {
 
 ---
 
+## Render Cloud Deployment
+
+This repository includes [render.yaml](../render.yaml), `.python-version` (`3.11.11`), and `runtime.txt` (`python-3.11.11`) to ensure Render uses Python 3.11 and prebuilt Linux `manylinux` wheels for `scipy`, `numpy`, and `scikit-learn` (preventing `meson` / `gfortran` source compilation errors).
+
+### Option A: Deploy with Render Blueprint (`render.yaml`)
+1. Push this repository to GitHub.
+2. In Render, click **New → Blueprint** and connect the repository.
+3. Render automatically reads `render.yaml` (`rootDir: novartis-backend`, `PYTHON_VERSION: 3.11.11`, health check `/health`).
+
+### Option B: Manual Render Web Service
+- **Root Directory**: `novartis-backend`
+- **Environment Variable**: `PYTHON_VERSION` = `3.11.11`
+- **Build Command**:
+  ```bash
+  pip install --upgrade pip setuptools wheel && pip install --prefer-binary -r requirements.txt
+  ```
+- **Start Command**:
+  ```bash
+  uvicorn app.main:app --host 0.0.0.0 --port $PORT
+  ```
+- **Health Check Path**: `/health`
+
+---
+
 ## Troubleshooting
 
 - **`MODEL_NOT_LOADED` (HTTP 503)**: Ensure `app/models/breast_cancer_model.joblib` exists by running `python -m training.train`.

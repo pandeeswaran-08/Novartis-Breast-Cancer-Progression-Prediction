@@ -45,6 +45,7 @@ import com.example.R
 import com.example.data.DatasetEntity
 import com.example.data.PredictionRecordEntity
 import com.example.data.UserEntity
+import com.example.network.BackendConnectionStatus
 import com.example.ui.components.BreastCareTopBar
 import com.example.ui.components.ClinicalCard
 import com.example.ui.components.OutcomeBadge
@@ -52,14 +53,17 @@ import com.example.ui.components.StatusPillBadge
 import com.example.ui.theme.LocalClinicalColors
 import com.example.ui.theme.MonoMediumStyle
 import com.example.ui.theme.MonoSmallStyle
+import java.util.Locale
 
 @Composable
 fun HomeDashboardScreen(
     user: UserEntity?,
     datasets: List<DatasetEntity>,
     predictions: List<PredictionRecordEntity>,
+    backendStatus: BackendConnectionStatus,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
+    onRefreshBackend: () -> Unit,
     onOpenUpload: () -> Unit,
     onOpenBatchSummary: (String) -> Unit,
     onOpenPdfReport: (String) -> Unit,
@@ -110,12 +114,22 @@ fun HomeDashboardScreen(
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        StatusPillBadge(
-                            text = "RF-Calibrated-v2.4.1 · On-Device",
-                            containerColor = Color(0xFF00504A),
-                            contentColor = Color(0xFFB2FFF5),
-                            isMono = true,
-                        )
+                        val badgeText = when {
+                            backendStatus.isChecking -> "Connecting to FastAPI Backend..."
+                            backendStatus.isConnected -> "FastAPI Connected · ${backendStatus.modelName} v${backendStatus.modelVersion}"
+                            else -> "Backend Offline · Local Fallback Ready"
+                        }
+                        Surface(
+                            onClick = onRefreshBackend,
+                            color = Color.Transparent,
+                        ) {
+                            StatusPillBadge(
+                                text = badgeText,
+                                containerColor = if (backendStatus.isConnected) Color(0xFF00504A) else Color(0xFF475569),
+                                contentColor = Color(0xFFE2E8F0),
+                                isMono = true,
+                            )
+                        }
                         Text(
                             text = "Welcome, ${user?.fullName ?: "Researcher"}",
                             style = MaterialTheme.typography.headlineMedium,
@@ -188,7 +202,7 @@ fun HomeDashboardScreen(
                     )
                     HomeKpiBox(
                         label = "ROC-AUC",
-                        value = "0.87",
+                        value = String.format(Locale.US, "%.3f", backendStatus.rocAuc),
                         accentColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f),
                     )
@@ -237,9 +251,11 @@ fun HomeDashboardScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
+                            val isDiag = latestPrediction.overallOutcome.equals("Malignant", ignoreCase = true) ||
+                                latestPrediction.overallOutcome.equals("Benign", ignoreCase = true)
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = "No Prog.",
+                                    text = if (isDiag) "Benign" else "No Prog.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -251,7 +267,7 @@ fun HomeDashboardScreen(
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = "Progression",
+                                    text = if (isDiag) "Malignant" else "Progression",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -431,17 +447,23 @@ private fun HomeKpiBox(
 
 @Composable
 fun ModelEvaluationScreen(
+    backendStatus: BackendConnectionStatus,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     val clinical = LocalClinicalColors.current
+    val cm = backendStatus.confusionMatrix
+    val tn = cm.getOrNull(0)?.getOrNull(0)?.toString() ?: "41"
+    val fp = cm.getOrNull(0)?.getOrNull(1)?.toString() ?: "1"
+    val fn = cm.getOrNull(1)?.getOrNull(0)?.toString() ?: "1"
+    val tp = cm.getOrNull(1)?.getOrNull(1)?.toString() ?: "71"
 
     Column(modifier = Modifier.fillMaxSize()) {
         BreastCareTopBar(
             title = "Model Evaluation",
-            subtitle = "RF-Calibrated-v2.4.1",
+            subtitle = "${backendStatus.modelName} v${backendStatus.modelVersion}",
             isDarkMode = isDarkMode,
             onToggleDarkMode = onToggleDarkMode,
             onBackClick = onBack,
@@ -469,18 +491,18 @@ fun ModelEvaluationScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Calibrated Random Forest",
+                                text = backendStatus.modelName,
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Selected over Logistic Regression & XGBoost via stratified CV",
+                                text = "${backendStatus.datasetName} (${backendStatus.featureCount} features) · Selected via 5-fold stratified CV",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         StatusPillBadge(
-                            text = "CPU Ready",
+                            text = if (backendStatus.isConnected) "API Live" else "CPU Ready",
                             containerColor = clinical.noProgressionContainer,
                             contentColor = clinical.onNoProgressionContainer,
                             isMono = true,
@@ -499,17 +521,17 @@ fun ModelEvaluationScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
-                            MetricTile("ROC-AUC", "0.87", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                            MetricTile("Recall", "0.84", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            MetricTile("Specificity", "0.82", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            MetricTile("ROC-AUC", String.format(Locale.US, "%.4f", backendStatus.rocAuc), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                            MetricTile("Recall", String.format(Locale.US, "%.4f", backendStatus.recall), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            MetricTile("Features", backendStatus.featureCount.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly,
                         ) {
-                            MetricTile("Precision", "0.79", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            MetricTile("F1-Score", "0.81", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            MetricTile("Accuracy", "0.83", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            MetricTile("Precision", String.format(Locale.US, "%.4f", backendStatus.precision), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            MetricTile("F1-Score", String.format(Locale.US, "%.4f", backendStatus.f1Score), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            MetricTile("Accuracy", String.format(Locale.US, "%.4f", backendStatus.accuracy), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
                         }
                     }
                 }
@@ -517,7 +539,7 @@ fun ModelEvaluationScreen(
                 // Validation Confusion Matrix
                 ClinicalCard {
                     Text(
-                        text = "Validation Confusion Matrix",
+                        text = "Held-Out Test Confusion Matrix",
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -527,15 +549,15 @@ fun ModelEvaluationScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         MatrixCell(
-                            label = "True Negative",
-                            value = "112",
+                            label = "Class 0 Correct",
+                            value = tn,
                             containerColor = clinical.noProgressionContainer,
                             contentColor = clinical.onNoProgressionContainer,
                             modifier = Modifier.weight(1f),
                         )
                         MatrixCell(
-                            label = "False Positive",
-                            value = "24",
+                            label = "Class 0 -> 1",
+                            value = fp,
                             containerColor = clinical.warningContainer,
                             contentColor = clinical.onWarningContainer,
                             modifier = Modifier.weight(1f),
@@ -546,15 +568,15 @@ fun ModelEvaluationScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         MatrixCell(
-                            label = "False Negative",
-                            value = "15",
+                            label = "Class 1 -> 0",
+                            value = fn,
                             containerColor = clinical.warningContainer,
                             contentColor = clinical.onWarningContainer,
                             modifier = Modifier.weight(1f),
                         )
                         MatrixCell(
-                            label = "True Positive",
-                            value = "79",
+                            label = "Class 1 Correct",
+                            value = tp,
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.weight(1f),
@@ -562,7 +584,7 @@ fun ModelEvaluationScreen(
                     }
                 }
 
-                // Methodology & Calibration
+                // Methodology & Clinical Scope Disclaimer
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     shape = RoundedCornerShape(16.dp),
@@ -574,12 +596,14 @@ fun ModelEvaluationScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "Leakage Prevention & Calibration",
+                            text = "Leakage Prevention & Clinical Scope",
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Patient-level train/test split enforced before fitting scalers/encoders. Isotonic probability calibration applied; Brier score 0.14.",
+                            text = backendStatus.disclaimer.ifBlank {
+                                "Stratified 80/20 split enforced before fitting SimpleImputer and StandardScaler. Diagnostic demonstration model on WDBC features; not a validated progression predictor."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

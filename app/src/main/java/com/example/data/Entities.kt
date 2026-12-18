@@ -36,6 +36,7 @@ data class DatasetEntity(
     val invalidTypesCount: Int,
     val missingColumnsJson: String,
     val qualityIssuesJson: String,
+    val backendReferenceId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -56,6 +57,8 @@ data class PredictionRecordEntity(
     val f1Score: Double,
     val topContributionsSummary: String,
     val displayDate: String,
+    val modelName: String = "RF-Calibrated",
+    val disclaimer: String = "",
     val createdAt: Long = System.currentTimeMillis(),
 )
 

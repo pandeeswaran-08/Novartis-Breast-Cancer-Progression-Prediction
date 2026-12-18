@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+venv/
+.venv/
+env/
+
+# Environment & Secrets
+.env
+*.local
+
+# Database & Temporary Files
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.tmp
+.pytest_cache/
+htmlcov/
+.coverage
+
+# IDE
+.vscode/
+.idea/
+.DS_Store

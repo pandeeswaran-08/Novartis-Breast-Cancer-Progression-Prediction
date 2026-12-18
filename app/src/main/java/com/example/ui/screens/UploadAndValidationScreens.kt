@@ -704,16 +704,17 @@ fun DatasetPreviewScreen(
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
                         ) {
+                            val isBackendWdbc = dataset.backendReferenceId != null
                             Row(
                                 modifier = Modifier
                                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {
-                                TableCell("record_id", 86.dp, MaterialTheme.colorScheme.onSurface)
-                                TableCell("age", 56.dp, MaterialTheme.colorScheme.onSurface)
-                                TableCell("tumour_mm", 92.dp, MaterialTheme.colorScheme.onSurface)
-                                TableCell("er_status", 88.dp, MaterialTheme.colorScheme.onSurface)
-                                TableCell("nodes", 60.dp, MaterialTheme.colorScheme.onSurface)
+                                TableCell(if (isBackendWdbc) "row" else "record_id", 86.dp, MaterialTheme.colorScheme.onSurface)
+                                TableCell(if (isBackendWdbc) "mean_radius" else "age", 92.dp, MaterialTheme.colorScheme.onSurface)
+                                TableCell(if (isBackendWdbc) "mean_area" else "tumour_mm", 92.dp, MaterialTheme.colorScheme.onSurface)
+                                TableCell(if (isBackendWdbc) "mean_texture" else "er_status", 96.dp, MaterialTheme.colorScheme.onSurface)
+                                TableCell(if (isBackendWdbc) "worst_radius" else "nodes", 92.dp, MaterialTheme.colorScheme.onSurface)
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             previewRows.take(4).forEachIndexed { idx, row ->
@@ -721,10 +722,10 @@ fun DatasetPreviewScreen(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 ) {
                                     TableCell(row.recordId, 86.dp, MaterialTheme.colorScheme.primary)
-                                    TableCell(row.age, 56.dp, MaterialTheme.colorScheme.onSurface)
+                                    TableCell(row.age, 92.dp, MaterialTheme.colorScheme.onSurface)
                                     TableCell(row.tumourMm, 92.dp, MaterialTheme.colorScheme.onSurface)
-                                    TableCell(row.erStatus, 88.dp, MaterialTheme.colorScheme.onSurface)
-                                    TableCell(row.nodes, 60.dp, MaterialTheme.colorScheme.onSurface)
+                                    TableCell(row.erStatus, 96.dp, MaterialTheme.colorScheme.onSurface)
+                                    TableCell(row.nodes, 92.dp, MaterialTheme.colorScheme.onSurface)
                                 }
                                 if (idx < previewRows.take(4).lastIndex) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -753,7 +754,11 @@ fun DatasetPreviewScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "Preprocessing applies the fitted training scaler and encoder without modifying your original uploaded file.",
+                            text = if (dataset.backendReferenceId != null) {
+                                "Validated by FastAPI backend (ref: ${dataset.backendReferenceId.take(8)}…). Inference uses the training-fitted scaler and imputer on CPU."
+                            } else {
+                                "Preprocessing applies the fitted training scaler and encoder without modifying your original uploaded file."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )

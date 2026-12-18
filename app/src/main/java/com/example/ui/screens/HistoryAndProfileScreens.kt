@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.PredictionRecordEntity
 import com.example.data.UserEntity
+import com.example.network.BackendConnectionStatus
 import com.example.ui.HistoryDateFilter
 import com.example.ui.components.BreastCareTopBar
 import com.example.ui.components.ClinicalCard
@@ -300,9 +301,13 @@ fun ProfileSettingsScreen(
     user: UserEntity?,
     datasetCount: Int,
     predictionCount: Int,
+    backendUrl: String,
+    backendStatus: BackendConnectionStatus,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
     onSetDarkMode: (Boolean) -> Unit,
+    onUpdateBackendUrl: (String) -> Unit,
+    onRefreshBackend: () -> Unit,
     onEditProfile: () -> Unit,
     onDeleteDatasets: () -> Unit,
     onDeletePredictions: () -> Unit,
@@ -311,6 +316,7 @@ fun ProfileSettingsScreen(
 ) {
     val clinical = LocalClinicalColors.current
     var confirmAction by remember { mutableStateOf<String?>(null) }
+    var urlInput by remember(backendUrl) { mutableStateOf(backendUrl) }
 
     if (confirmAction != null) {
         val (title, body, action) = when (confirmAction) {
@@ -442,6 +448,70 @@ fun ProfileSettingsScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // Backend API Connection
+                SectionHeader("Backend API Connection")
+                GroupedListCard {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (backendStatus.isChecking) {
+                                    "Checking connection..."
+                                } else if (backendStatus.isConnected) {
+                                    "Connected · ${backendStatus.modelName} v${backendStatus.modelVersion}"
+                                } else {
+                                    "Offline · ${backendStatus.errorMessage ?: "Server unreachable"}"
+                                },
+                                style = MonoSmallStyle,
+                                color = if (backendStatus.isConnected) {
+                                    MaterialTheme.colorScheme.tertiary
+                                } else {
+                                    clinical.onWarningContainer
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = urlInput,
+                            onValueChange = { urlInput = it },
+                            label = { Text("FastAPI Server Base URL") },
+                            placeholder = { Text("http://10.0.2.2:8000/") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = { onUpdateBackendUrl(urlInput) },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp),
+                            ) {
+                                Text("Save & Connect", style = MaterialTheme.typography.labelMedium)
+                            }
+                            OutlinedButton(
+                                onClick = onRefreshBackend,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(44.dp),
+                            ) {
+                                Text("Ping /health", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }

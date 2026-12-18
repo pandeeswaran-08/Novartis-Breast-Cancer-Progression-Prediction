@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.AppDatabase
 import com.example.data.BreastCareRepository
 import com.example.data.DatasetEntity
@@ -14,6 +15,7 @@ import com.example.data.PredictionRecordEntity
 import com.example.data.SampleDatasets
 import com.example.data.SessionPreferences
 import com.example.data.UserEntity
+import com.example.network.BackendConnectionStatus
 import com.example.pdf.PdfReportGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +64,17 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null,
     )
+
+    val backendUrl: StateFlow<String> = repository.backendUrlFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = BuildConfig.DEFAULT_BACKEND_URL,
+    )
+
+    private val _backendStatus = MutableStateFlow(
+        BackendConnectionStatus(isChecking = true, baseUrl = BuildConfig.DEFAULT_BACKEND_URL),
+    )
+    val backendStatus: StateFlow<BackendConnectionStatus> = _backendStatus.asStateFlow()
 
     val currentUser: StateFlow<UserEntity?> = activeUserId.flatMapLatest { uid ->
         if (uid == null) flowOf(null) else repository.observeUser(uid)
@@ -147,6 +160,25 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
             repository.ensureSeeded()
             _isSeedCheckComplete.value = true
         }
+        refreshBackendStatus()
+    }
+
+    fun refreshBackendStatus() {
+        viewModelScope.launch {
+            _backendStatus.value = _backendStatus.value.copy(isChecking = true, errorMessage = null)
+            val status = withContext(Dispatchers.IO) {
+                repository.checkBackendStatus()
+            }
+            _backendStatus.value = status
+        }
+    }
+
+    fun updateBackendUrl(rawUrl: String) {
+        viewModelScope.launch {
+            repository.setBackendUrl(rawUrl)
+            refreshBackendStatus()
+            _statusMessage.value = "Backend URL updated. Testing connection..."
+        }
     }
 
     fun observeDatasetById(datasetId: String): Flow<DatasetEntity?> = repository.observeDataset(datasetId)
@@ -192,11 +224,11 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
 
     fun ingestSampleDataset(useInvalidSample: Boolean, onDone: (DatasetEntity) -> Unit) {
         val uid = activeUserId.value ?: return
-        val fileName = if (useInvalidSample) "incomplete_records.xlsx" else "cohort_batch_dec.csv"
+        val fileName = if (useInvalidSample) "wdbc_invalid_sample.csv" else "wdbc_sample_dataset.csv"
         val rawBytes = if (useInvalidSample) {
-            SampleDatasets.INCOMPLETE_RECORDS_CSV.toByteArray()
+            SampleDatasets.WDBC_INVALID_CSV.toByteArray()
         } else {
-            SampleDatasets.COHORT_BATCH_DEC_CSV.toByteArray()
+            SampleDatasets.WDBC_SAMPLE_CSV.toByteArray()
         }
         ingestBytes(uid, fileName, rawBytes, onDone)
     }
@@ -234,15 +266,16 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
             _uploadProgress.value = UploadProgressUiState(
                 fileName = fileName,
                 fileSizeLabel = sizeLabel,
-                progress = 0.25f,
+                progress = 0.05f,
                 isUploading = true,
                 isCompleted = false,
             )
-            delay(180)
-            if (_uploadProgress.value == null) return@launch
-            _uploadProgress.value = _uploadProgress.value?.copy(progress = 0.72f)
-            val entity = withContext(Dispatchers.Default) {
-                repository.ingestDataset(userId, fileName, bytes)
+            val entity = withContext(Dispatchers.IO) {
+                repository.ingestDataset(userId, fileName, bytes) { ratio ->
+                    _uploadProgress.value = _uploadProgress.value?.copy(
+                        progress = ratio.coerceIn(0.05f, 0.95f),
+                    )
+                }
             }
             if (_uploadProgress.value == null) return@launch
             _uploadProgress.value = UploadProgressUiState(
@@ -261,8 +294,7 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
         val uid = activeUserId.value ?: return
         viewModelScope.launch {
             _isRunningInference.value = true
-            delay(250)
-            val result = withContext(Dispatchers.Default) {
+            val result = withContext(Dispatchers.IO) {
                 repository.runPredictionForDataset(uid, datasetId)
             }
             _isRunningInference.value = false

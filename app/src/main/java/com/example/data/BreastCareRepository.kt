@@ -1,7 +1,15 @@
 package com.example.data
 
 import com.example.ml.ClinicalMlEngine
+import com.example.ml.FeatureContribution
+import com.example.ml.PreviewRow
+import com.example.ml.QualityIssue
+import com.example.network.BackendClient
+import com.example.network.BackendConnectionStatus
+import com.example.network.PredictRequestDto
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
@@ -14,6 +22,60 @@ class BreastCareRepository(
 ) {
     val darkModeFlow: Flow<Boolean> = prefs.darkModeFlow
     val activeUserIdFlow: Flow<Long?> = prefs.activeUserIdFlow
+    val backendUrlFlow: Flow<String> = prefs.backendUrlFlow
+
+    @Volatile
+    private var lastBackendStatus: BackendConnectionStatus = BackendConnectionStatus()
+
+    suspend fun setBackendUrl(url: String) {
+        prefs.setBackendUrl(BackendClient.normalizeBaseUrl(url))
+    }
+
+    suspend fun checkBackendStatus(): BackendConnectionStatus {
+        val baseUrl = prefs.backendUrlFlow.first()
+        return runCatching {
+            val service = BackendClient.getService(baseUrl)
+            val healthResp = service.getHealth()
+            if (!healthResp.isSuccessful || healthResp.body()?.data == null) {
+                val err = BackendClient.parseError(healthResp)
+                return BackendConnectionStatus(
+                    isConnected = false,
+                    baseUrl = baseUrl,
+                    errorMessage = err.message,
+                )
+            }
+            val health = healthResp.body()!!.data!!
+            val modelResp = service.getModelInfo()
+            val modelInfo = modelResp.body()?.data
+            val status = BackendConnectionStatus(
+                isConnected = true,
+                baseUrl = baseUrl,
+                modelLoaded = health.modelLoaded,
+                modelName = modelInfo?.modelName ?: "LogisticRegression",
+                modelVersion = modelInfo?.modelVersion ?: "1.0.0",
+                datasetName = modelInfo?.datasetName ?: "Wisconsin Diagnostic Breast Cancer (WDBC)",
+                featureCount = modelInfo?.supportedFeaturesCount ?: 30,
+                accuracy = modelInfo?.testMetrics?.accuracy ?: 0.9825,
+                precision = modelInfo?.testMetrics?.precision ?: 0.9861,
+                recall = modelInfo?.testMetrics?.recall ?: 0.9861,
+                f1Score = modelInfo?.testMetrics?.f1Score ?: 0.9861,
+                rocAuc = modelInfo?.testMetrics?.rocAuc ?: 0.9954,
+                confusionMatrix = modelInfo?.testMetrics?.confusionMatrix ?: emptyList(),
+                disclaimer = modelInfo?.disclaimer ?: "",
+                errorMessage = if (!health.modelLoaded) "Backend connected, but ML model is not loaded." else null,
+            )
+            lastBackendStatus = status
+            status
+        }.getOrElse { exc ->
+            val offline = BackendConnectionStatus(
+                isConnected = false,
+                baseUrl = baseUrl,
+                errorMessage = exc.message ?: "Unable to connect to backend at $baseUrl",
+            )
+            lastBackendStatus = offline
+            offline
+        }
+    }
 
     fun observeUser(userId: Long): Flow<UserEntity?> = dao.observeUserById(userId)
     fun observeDatasets(userId: Long): Flow<List<DatasetEntity>> = dao.observeDatasetsForUser(userId)
@@ -243,34 +305,251 @@ class BreastCareRepository(
         userId: Long,
         fileName: String,
         rawBytes: ByteArray,
+        onUploadProgress: (Float) -> Unit = {},
     ): DatasetEntity {
-        val validation = ClinicalMlEngine.parseAndValidateCsv(fileName, rawBytes)
+        val baseUrl = prefs.backendUrlFlow.first()
+        val format = fileName.substringAfterLast('.', "csv").uppercase(Locale.US)
+        val sha256 = ClinicalMlEngine.sha256(rawBytes)
         val suffix = ((System.currentTimeMillis() / 100) % 900 + 100).toInt()
         val datasetId = "DS-2026-$suffix"
-        val entity = buildDatasetEntity(
-            id = datasetId,
-            userId = userId,
-            validation = validation,
-            overrideSize = null,
-            createdAt = System.currentTimeMillis(),
-        )
-        dao.insertDataset(entity)
-        return entity
+
+        return try {
+            val service = BackendClient.getService(baseUrl)
+            val part = BackendClient.createMultipartFilePart(fileName, rawBytes, onUploadProgress)
+            val response = service.uploadDataset(part)
+            if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
+                val data = response.body()!!.data!!
+                val previewRows = buildBackendPreviewRows(format, rawBytes, data.rowCount, data.columnCount)
+                val issues = data.warnings.map { warning ->
+                    QualityIssue(
+                        description = "Validation Notice",
+                        detail = warning,
+                        isWarning = true,
+                    )
+                }
+                val entity = DatasetEntity(
+                    id = datasetId,
+                    userId = userId,
+                    fileName = data.filename,
+                    fileFormat = data.fileFormat,
+                    fileSizeBytes = rawBytes.size.toLong(),
+                    sha256Hash = sha256,
+                    rowCount = data.rowCount,
+                    columnCount = data.columnCount,
+                    detectedFeaturesJson = ClinicalMlEngine.serializeStringList(data.validatedFeatureNames),
+                    previewRowsJson = ClinicalMlEngine.serializePreviewRows(previewRows),
+                    allRowsJson = "[]",
+                    isValid = true,
+                    matchedFeaturesCount = data.validatedFeatureNames.size,
+                    requiredFeaturesCount = data.validatedFeatureNames.size,
+                    unsupportedColumnsCount = (data.columnCount - data.validatedFeatureNames.size).coerceAtLeast(0),
+                    missingValuesCount = data.missingValueSummary.totalMissingValues,
+                    duplicateIdsCount = data.duplicateRowCount,
+                    invalidTypesCount = 0,
+                    missingColumnsJson = "[]",
+                    qualityIssuesJson = ClinicalMlEngine.serializeQualityIssues(issues),
+                    backendReferenceId = data.uploadReferenceId,
+                    createdAt = System.currentTimeMillis(),
+                )
+                dao.insertDataset(entity)
+                entity
+            } else {
+                val err = BackendClient.parseError(response)
+                val missingCols = extractMissingColumnsFromError(err.details)
+                val issues = buildList {
+                    add(
+                        QualityIssue(
+                            description = err.errorCode ?: "VALIDATION_FAILED",
+                            detail = err.message,
+                            isWarning = false,
+                        ),
+                    )
+                    if (missingCols.isNotEmpty()) {
+                        add(
+                            QualityIssue(
+                                description = "Missing required model features (${missingCols.size})",
+                                detail = missingCols.take(8).joinToString(", "),
+                                isWarning = false,
+                            ),
+                        )
+                    }
+                }
+                val entity = DatasetEntity(
+                    id = datasetId,
+                    userId = userId,
+                    fileName = fileName,
+                    fileFormat = format,
+                    fileSizeBytes = rawBytes.size.toLong(),
+                    sha256Hash = sha256,
+                    rowCount = 0,
+                    columnCount = 0,
+                    detectedFeaturesJson = "[]",
+                    previewRowsJson = "[]",
+                    allRowsJson = "[]",
+                    isValid = false,
+                    matchedFeaturesCount = 0,
+                    requiredFeaturesCount = lastBackendStatus.featureCount.coerceAtLeast(1),
+                    unsupportedColumnsCount = 0,
+                    missingValuesCount = 0,
+                    duplicateIdsCount = 0,
+                    invalidTypesCount = if (err.errorCode == "INVALID_DATA_TYPES") 1 else 0,
+                    missingColumnsJson = ClinicalMlEngine.serializeStringList(missingCols),
+                    qualityIssuesJson = ClinicalMlEngine.serializeQualityIssues(issues),
+                    backendReferenceId = null,
+                    createdAt = System.currentTimeMillis(),
+                )
+                dao.insertDataset(entity)
+                entity
+            }
+        } catch (ioEx: IOException) {
+            // Fallback to local on-device validation only for legacy 12-column CSVs when offline
+            if (format == "CSV") {
+                val localValidation = ClinicalMlEngine.parseAndValidateCsv(fileName, rawBytes)
+                if (localValidation.isValid) {
+                    val entity = buildDatasetEntity(
+                        id = datasetId,
+                        userId = userId,
+                        validation = localValidation,
+                        overrideSize = null,
+                        createdAt = System.currentTimeMillis(),
+                    )
+                    dao.insertDataset(entity)
+                    return entity
+                }
+            }
+            val issues = listOf(
+                QualityIssue(
+                    description = "BACKEND_UNREACHABLE",
+                    detail = "Could not connect to FastAPI backend at $baseUrl (${ioEx.message ?: "network error"}). Start uvicorn or update server URL in Profile.",
+                    isWarning = false,
+                ),
+            )
+            val entity = DatasetEntity(
+                id = datasetId,
+                userId = userId,
+                fileName = fileName,
+                fileFormat = format,
+                fileSizeBytes = rawBytes.size.toLong(),
+                sha256Hash = sha256,
+                rowCount = 0,
+                columnCount = 0,
+                detectedFeaturesJson = "[]",
+                previewRowsJson = "[]",
+                allRowsJson = "[]",
+                isValid = false,
+                matchedFeaturesCount = 0,
+                requiredFeaturesCount = lastBackendStatus.featureCount.coerceAtLeast(1),
+                unsupportedColumnsCount = 0,
+                missingValuesCount = 0,
+                duplicateIdsCount = 0,
+                invalidTypesCount = 0,
+                missingColumnsJson = "[]",
+                qualityIssuesJson = ClinicalMlEngine.serializeQualityIssues(issues),
+                backendReferenceId = null,
+                createdAt = System.currentTimeMillis(),
+            )
+            dao.insertDataset(entity)
+            entity
+        }
     }
 
     suspend fun runPredictionForDataset(userId: Long, datasetId: String): Result<PredictionRecordEntity> {
         val dataset = dao.getDatasetById(datasetId)
             ?: return Result.failure(IllegalStateException("Dataset not found."))
         if (!dataset.isValid) {
-            return Result.failure(IllegalStateException("Dataset failed clinical schema validation."))
-        }
-        val rows = ClinicalMlEngine.deserializeParsedRows(dataset.allRowsJson)
-        if (rows.isEmpty()) {
-            return Result.failure(IllegalStateException("No valid patient rows found."))
+            return Result.failure(IllegalStateException("Dataset failed schema validation."))
         }
 
-        val suffix = ((System.currentTimeMillis() / 100) % 900 + 100).toInt()
-        val predId = "PRED-2026-$suffix"
+        val refId = dataset.backendReferenceId
+        if (!refId.isNullOrBlank()) {
+            val baseUrl = prefs.backendUrlFlow.first()
+            return try {
+                val service = BackendClient.getService(baseUrl)
+                val response = service.createPrediction(PredictRequestDto(uploadReferenceId = refId))
+                if (!response.isSuccessful || response.body()?.success != true || response.body()?.data == null) {
+                    val err = BackendClient.parseError(response)
+                    return Result.failure(IllegalStateException("${err.errorCode ?: "PREDICT_ERROR"}: ${err.message}"))
+                }
+                val data = response.body()!!.data!!
+                val formatter = SimpleDateFormat("dd MMM yyyy", Locale.US)
+
+                val patientEntities = data.predictions.map { item ->
+                    val outcomeLabel = item.predictedClass.replaceFirstChar {
+                        if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString()
+                    }
+                    val probPct = ((item.probability ?: 0.0) * 100.0)
+                    val classProbs = item.classProbabilities?.entries?.map { (k, v) ->
+                        FeatureContribution(
+                            featureLabel = "Model Score (${k.replaceFirstChar { c -> c.uppercase(Locale.US) }})",
+                            impact = v,
+                        )
+                    } ?: emptyList()
+
+                    PatientPredictionEntity(
+                        predictionId = data.predictionId,
+                        patientId = "Row #${item.rowIndex + 1}",
+                        age = 0,
+                        tumourSizeMm = 0.0,
+                        erStatus = data.modelName,
+                        prStatus = data.predictionCategory,
+                        her2Status = "v${data.modelVersion}",
+                        lymphNodes = 0,
+                        histologicGrade = 0,
+                        ki67Index = 0.0,
+                        probabilityPct = probPct,
+                        outcome = outcomeLabel,
+                        contributionsJson = ClinicalMlEngine.serializeContributions(classProbs),
+                    )
+                }
+
+                val benignCount = data.classDistribution["benign"]
+                    ?: patientEntities.count { it.outcome.equals("Benign", ignoreCase = true) }
+                val malignantCount = data.classDistribution["malignant"]
+                    ?: patientEntities.count { it.outcome.equals("Malignant", ignoreCase = true) }
+                val overallOutcome = data.predictedClass.replaceFirstChar {
+                    if (it.isLowerCase()) it.titlecase(Locale.US) else it.toString()
+                }
+                val primaryProbPct = ((patientEntities.firstOrNull()?.probabilityPct) ?: ((data.probability ?: 0.0) * 100.0))
+
+                val record = PredictionRecordEntity(
+                    id = data.predictionId,
+                    userId = userId,
+                    datasetId = dataset.id,
+                    datasetName = dataset.fileName,
+                    recordCount = data.rowCount,
+                    noProgressionCount = benignCount,
+                    progressionCount = malignantCount,
+                    overallOutcome = overallOutcome,
+                    primaryPatientId = patientEntities.firstOrNull()?.patientId ?: "Row #1",
+                    primaryProbabilityPct = primaryProbPct,
+                    modelVersion = "v${data.modelVersion}",
+                    rocAuc = lastBackendStatus.rocAuc,
+                    f1Score = lastBackendStatus.f1Score,
+                    topContributionsSummary = "${data.modelName} v${data.modelVersion} · ${data.predictionCategory}",
+                    displayDate = formatter.format(Date()),
+                    modelName = data.modelName,
+                    disclaimer = data.disclaimer,
+                )
+                dao.insertPrediction(record)
+                dao.insertPatientPredictions(patientEntities)
+                Result.success(record)
+            } catch (ioEx: IOException) {
+                Result.failure(
+                    IllegalStateException(
+                        "Cannot reach backend at $baseUrl for prediction (${ioEx.message ?: "network error"}).",
+                    ),
+                )
+            }
+        }
+
+        // Legacy offline local fallback for pre-seeded or offline 12-column datasets
+        val rows = ClinicalMlEngine.deserializeParsedRows(dataset.allRowsJson)
+        if (rows.isEmpty()) {
+            return Result.failure(IllegalStateException("No valid rows or backend upload reference found. Please re-upload."))
+        }
+
+        val predSuffix = ((System.currentTimeMillis() / 100) % 900 + 100).toInt()
+        val predId = "PRED-2026-$predSuffix"
         val patientResults = ClinicalMlEngine.predictCohort(predId, rows)
         val progCount = patientResults.count { it.outcome == "Progression" }
         val noProgCount = patientResults.size - progCount
@@ -306,8 +585,64 @@ class BreastCareRepository(
     }
 
     suspend fun deletePrediction(predictionId: String) {
+        if (predictionId.count { it == '-' } >= 4) {
+            runCatching {
+                val baseUrl = prefs.backendUrlFlow.first()
+                BackendClient.getService(baseUrl).deletePrediction(predictionId)
+            }
+        }
         dao.deletePatientsForPrediction(predictionId)
         dao.deletePredictionById(predictionId)
+    }
+
+    private fun buildBackendPreviewRows(
+        format: String,
+        rawBytes: ByteArray,
+        rowCount: Int,
+        columnCount: Int,
+    ): List<PreviewRow> {
+        if (format != "CSV") {
+            return (1..minOf(rowCount, 4)).map { idx ->
+                PreviewRow(
+                    recordId = "Row #$idx",
+                    age = "$columnCount cols",
+                    tumourMm = format,
+                    erStatus = "Validated",
+                    nodes = "-",
+                )
+            }
+        }
+        val lines = rawBytes.toString(Charsets.UTF_8).lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.size <= 1) return emptyList()
+        val headers = lines.first().split(",").map { it.trim().lowercase(Locale.US) }
+        val rIdx = headers.indexOf("mean_radius")
+        val tIdx = headers.indexOf("mean_texture")
+        val aIdx = headers.indexOf("mean_area")
+        val wrIdx = headers.indexOf("worst_radius")
+        return lines.drop(1).take(4).mapIndexed { index, line ->
+            val cols = line.split(",").map { it.trim() }
+            PreviewRow(
+                recordId = "Row #${index + 1}",
+                age = cols.getOrNull(rIdx) ?: cols.getOrNull(0) ?: "-",
+                tumourMm = cols.getOrNull(aIdx) ?: cols.getOrNull(1) ?: "-",
+                erStatus = cols.getOrNull(tIdx) ?: cols.getOrNull(2) ?: "-",
+                nodes = cols.getOrNull(wrIdx) ?: cols.getOrNull(3) ?: "-",
+            )
+        }
+    }
+
+    private fun extractMissingColumnsFromError(details: List<Any>?): List<String> {
+        if (details.isNullOrEmpty()) return emptyList()
+        val result = mutableListOf<String>()
+        for (item in details) {
+            if (item is Map<*, *>) {
+                val cols = item["missing_columns"]
+                if (cols is List<*>) {
+                    cols.filterIsInstance<String>().forEach { result.add(it) }
+                }
+            }
+        }
+        return result
     }
 
     suspend fun deleteAllDatasetsForUser(userId: Long) {

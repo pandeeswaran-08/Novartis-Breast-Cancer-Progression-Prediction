@@ -530,10 +530,11 @@ fun StatusPillBadge(
 @Composable
 fun OutcomeBadge(outcome: String) {
     val clinical = LocalClinicalColors.current
-    val isProgression = outcome.equals("Progression", ignoreCase = true)
+    val isAlert = outcome.equals("Progression", ignoreCase = true) ||
+        outcome.equals("Malignant", ignoreCase = true)
     StatusPillBadge(
         text = outcome,
-        containerColor = if (isProgression) clinical.warningContainer else clinical.noProgressionContainer,
-        contentColor = if (isProgression) clinical.onWarningContainer else clinical.onNoProgressionContainer,
+        containerColor = if (isAlert) clinical.warningContainer else clinical.noProgressionContainer,
+        contentColor = if (isAlert) clinical.onWarningContainer else clinical.onNoProgressionContainer,
     )
 }

@@ -558,6 +558,19 @@ object ClinicalMlEngine {
         }
     }
 
+    fun serializeContributions(items: List<FeatureContribution>): String {
+        return JSONArray().apply {
+            items.forEach { item ->
+                put(
+                    JSONObject().apply {
+                        put("label", item.featureLabel)
+                        put("impact", item.impact)
+                    },
+                )
+            }
+        }.toString()
+    }
+
     fun deserializeContributions(json: String): List<FeatureContribution> {
         if (json.isBlank()) return emptyList()
         val arr = JSONArray(json)

@@ -151,7 +151,9 @@ fun BatchPredictionSummaryScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "Batch summary aggregates validated patient-level records. Tap any record ID to inspect its individual XAI explanation.",
+                            text = prediction.disclaimer.ifBlank {
+                                "Batch summary aggregates validated patient-level records. Tap any record ID to inspect its individual details."
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -197,9 +199,11 @@ fun BatchPredictionSummaryScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        val isDiagnosticBackend = prediction.overallOutcome.equals("Malignant", ignoreCase = true) ||
+                            prediction.overallOutcome.equals("Benign", ignoreCase = true)
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "No Prog.",
+                                text = if (isDiagnosticBackend) "Benign" else "No Prog.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -211,7 +215,7 @@ fun BatchPredictionSummaryScreen(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Progression",
+                                text = if (isDiagnosticBackend) "Malignant" else "Progression",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -321,7 +325,7 @@ fun BatchPredictionSummaryScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = "Inspect Model Evaluation (RF-Calibrated-${prediction.modelVersion})",
+                        text = "Inspect Model Evaluation (${prediction.modelName} ${prediction.modelVersion})",
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(start = 6.dp),
                     )
@@ -386,8 +390,14 @@ fun PatientXaiDetailScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
+                            val isAlertOutcome = patient.outcome.equals("Progression", ignoreCase = true) ||
+                                patient.outcome.equals("Malignant", ignoreCase = true)
                             Text(
-                                text = "Calibrated Progression Probability",
+                                text = if (patient.erStatus == "LogisticRegression" || patient.prStatus.contains("demo")) {
+                                    "Model Confidence Score (Not Clinical Risk)"
+                                } else {
+                                    "Calibrated Progression Probability"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -395,10 +405,12 @@ fun PatientXaiDetailScreen(
                         OutcomeBadge(patient.outcome)
                     }
 
+                    val isAlertColor = patient.outcome.equals("Progression", ignoreCase = true) ||
+                        patient.outcome.equals("Malignant", ignoreCase = true)
                     Text(
                         text = String.format(Locale.US, "%.1f%%", patient.probabilityPct),
                         style = MaterialTheme.typography.displayLarge,
-                        color = if (patient.outcome == "Progression") {
+                        color = if (isAlertColor) {
                             clinical.onWarningContainer
                         } else {
                             MaterialTheme.colorScheme.tertiary
@@ -407,7 +419,7 @@ fun PatientXaiDetailScreen(
 
                     LinearProgressIndicator(
                         progress = { (patient.probabilityPct / 100.0).toFloat().coerceIn(0f, 1f) },
-                        color = if (patient.outcome == "Progression") {
+                        color = if (isAlertColor) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.tertiary

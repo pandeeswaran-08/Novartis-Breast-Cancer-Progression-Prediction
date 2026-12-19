@@ -9,6 +9,15 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.BuildConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class RecentPdfDocument(
+    val uriString: String,
+    val fileName: String,
+    val fileSizeBytes: Long,
+    val openedAt: Long,
+)
 
 private val Context.dataStore by preferencesDataStore(name = "breastcare_prefs")
 
@@ -19,6 +28,7 @@ class SessionPreferences(private val context: Context) {
         val ACTIVE_USER_ID = longPreferencesKey("active_user_id")
         val INITIALIZED = booleanPreferencesKey("initialized_seed")
         val BACKEND_URL = stringPreferencesKey("backend_url")
+        val RECENT_PDFS = stringPreferencesKey("recent_pdfs_json")
     }
 
     val darkModeFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -42,6 +52,59 @@ class SessionPreferences(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.BACKEND_URL] = url.trim()
         }
+    }
+
+    val recentPdfsFlow: Flow<List<RecentPdfDocument>> = context.dataStore.data.map { prefs ->
+        val raw = prefs[Keys.RECENT_PDFS].orEmpty()
+        parseRecentPdfs(raw)
+    }
+
+    suspend fun addRecentPdf(doc: RecentPdfDocument) {
+        context.dataStore.edit { prefs ->
+            val current = parseRecentPdfs(prefs[Keys.RECENT_PDFS].orEmpty())
+                .filterNot { it.uriString == doc.uriString }
+            val updated = (listOf(doc) + current).take(15)
+            prefs[Keys.RECENT_PDFS] = serializeRecentPdfs(updated)
+        }
+    }
+
+    suspend fun removeRecentPdf(uriString: String) {
+        context.dataStore.edit { prefs ->
+            val updated = parseRecentPdfs(prefs[Keys.RECENT_PDFS].orEmpty())
+                .filterNot { it.uriString == uriString }
+            prefs[Keys.RECENT_PDFS] = serializeRecentPdfs(updated)
+        }
+    }
+
+    private fun parseRecentPdfs(raw: String): List<RecentPdfDocument> {
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                RecentPdfDocument(
+                    uriString = obj.optString("uri"),
+                    fileName = obj.optString("name"),
+                    fileSizeBytes = obj.optLong("size", 0L),
+                    openedAt = obj.optLong("openedAt", 0L),
+                )
+            }.filter { it.uriString.isNotBlank() && it.fileName.isNotBlank() }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun serializeRecentPdfs(items: List<RecentPdfDocument>): String {
+        return JSONArray().apply {
+            items.forEach { doc ->
+                put(
+                    JSONObject().apply {
+                        put("uri", doc.uriString)
+                        put("name", doc.fileName)
+                        put("size", doc.fileSizeBytes)
+                        put("openedAt", doc.openedAt)
+                    },
+                )
+            }
+        }.toString()
     }
 
     suspend fun setDarkMode(enabled: Boolean) {

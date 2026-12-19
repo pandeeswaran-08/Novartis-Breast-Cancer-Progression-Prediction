@@ -53,6 +53,7 @@ import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.ModelEvaluationScreen
 import com.example.ui.screens.PatientXaiDetailScreen
+import com.example.ui.screens.PdfReaderScreen
 import com.example.ui.screens.PdfReportScreen
 import com.example.ui.screens.PredictionHistoryScreen
 import com.example.ui.screens.ProfileSettingsScreen
@@ -74,6 +75,7 @@ private object Routes {
     const val PDF_REPORT = "pdf/{predictionId}"
     const val MODEL_EVAL = "model_eval"
     const val EDIT_PROFILE = "edit_profile"
+    const val PDF_READER = "pdf_reader"
 
     fun preview(datasetId: String) = "preview/$datasetId"
     fun validationError(datasetId: String) = "validation_error/$datasetId"
@@ -196,6 +198,7 @@ private fun AuthenticatedShell(viewModel: BreastCareViewModel) {
     val historyFilter by viewModel.historyDateFilter.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val backendStatus by viewModel.backendStatus.collectAsStateWithLifecycle()
+    val recentPdfs by viewModel.recentPdfs.collectAsStateWithLifecycle()
 
     LaunchedEffect(statusMessage) {
         statusMessage?.let { msg ->
@@ -340,11 +343,15 @@ private fun AuthenticatedShell(viewModel: BreastCareViewModel) {
                                 }
                             },
                             onCancelUpload = viewModel::cancelUpload,
+                            onRemoveSelected = viewModel::clearSelectedDataset,
                             onOpenPreview = { dsId ->
                                 navController.navigate(Routes.preview(dsId))
                             },
                             onOpenValidationError = { dsId ->
                                 navController.navigate(Routes.validationError(dsId))
+                            },
+                            onOpenPdfReader = {
+                                navController.navigate(Routes.PDF_READER)
                             },
                         )
                     }
@@ -531,6 +538,17 @@ private fun AuthenticatedShell(viewModel: BreastCareViewModel) {
                             isDarkMode = isDarkMode,
                             onToggleDarkMode = viewModel::toggleDarkMode,
                             onBack = { navController.popBackStack() },
+                        )
+                    }
+
+                    composable(Routes.PDF_READER) {
+                        PdfReaderScreen(
+                            recentPdfs = recentPdfs,
+                            isDarkMode = isDarkMode,
+                            onToggleDarkMode = viewModel::toggleDarkMode,
+                            onBack = { navController.popBackStack() },
+                            onDocumentOpened = viewModel::addRecentPdf,
+                            onRemoveRecent = viewModel::removeRecentPdf,
                         )
                     }
 

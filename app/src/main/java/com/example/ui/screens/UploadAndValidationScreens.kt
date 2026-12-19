@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material.icons.filled.Security
@@ -82,8 +83,10 @@ fun DatasetUploadScreen(
     onLoadSampleValid: () -> Unit,
     onLoadSampleInvalid: () -> Unit,
     onCancelUpload: () -> Unit,
+    onRemoveSelected: () -> Unit,
     onOpenPreview: (String) -> Unit,
     onOpenValidationError: (String) -> Unit,
+    onOpenPdfReader: () -> Unit,
 ) {
     val context = LocalContext.current
     val clinical = LocalClinicalColors.current
@@ -110,7 +113,7 @@ fun DatasetUploadScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         BreastCareTopBar(
             title = "Dataset Upload",
-            subtitle = "CSV · XLSX · XLS",
+            subtitle = "CSV · XLSX · JSON",
             isDarkMode = isDarkMode,
             onToggleDarkMode = onToggleDarkMode,
             leadingDrawableRes = R.drawable.ic_clinical_upload,
@@ -195,6 +198,7 @@ fun DatasetUploadScreen(
                                         "text/plain",
                                         "application/vnd.ms-excel",
                                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        "application/json",
                                         "*/*",
                                     ),
                                 )
@@ -479,6 +483,60 @@ fun DatasetUploadScreen(
                                 modifier = Modifier.padding(start = 6.dp),
                             )
                         }
+                        OutlinedButton(
+                            onClick = onRemoveSelected,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp),
+                        ) {
+                            Text("Remove / Replace Selected File", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                // Independent PDF Document Reader Entry Card
+                ClinicalCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Filled.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "PDF Document Reader",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "View medical PDFs with zoom, page controls, and text extraction.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenPdfReader,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                    ) {
+                        Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Open PDF Reader", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
 
@@ -686,7 +744,7 @@ fun DatasetPreviewScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Showing ${previewRows.size.coerceAtMost(4)} of ${dataset.rowCount}",
+                            text = "Showing ${previewRows.size.coerceAtMost(5)} of ${dataset.rowCount}",
                             style = MonoSmallStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -717,7 +775,7 @@ fun DatasetPreviewScreen(
                                 TableCell(if (isBackendWdbc) "worst_radius" else "nodes", 92.dp, MaterialTheme.colorScheme.onSurface)
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            previewRows.take(4).forEachIndexed { idx, row ->
+                            previewRows.take(5).forEachIndexed { idx, row ->
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                 ) {
@@ -727,7 +785,7 @@ fun DatasetPreviewScreen(
                                     TableCell(row.erStatus, 96.dp, MaterialTheme.colorScheme.onSurface)
                                     TableCell(row.nodes, 92.dp, MaterialTheme.colorScheme.onSurface)
                                 }
-                                if (idx < previewRows.take(4).lastIndex) {
+                                if (idx < previewRows.take(5).lastIndex) {
                                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 }
                             }

@@ -12,6 +12,7 @@ import com.example.data.BreastCareRepository
 import com.example.data.DatasetEntity
 import com.example.data.PatientPredictionEntity
 import com.example.data.PredictionRecordEntity
+import com.example.data.RecentPdfDocument
 import com.example.data.SampleDatasets
 import com.example.data.SessionPreferences
 import com.example.data.UserEntity
@@ -71,6 +72,29 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null,
     )
+
+    val recentPdfs: StateFlow<List<RecentPdfDocument>> = prefs.recentPdfsFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+
+    fun addRecentPdf(doc: RecentPdfDocument) {
+        viewModelScope.launch {
+            prefs.addRecentPdf(doc)
+        }
+    }
+
+    fun removeRecentPdf(uriString: String) {
+        viewModelScope.launch {
+            prefs.removeRecentPdf(uriString)
+        }
+    }
+
+    fun clearSelectedDataset() {
+        _selectedDatasetId.value = null
+        _uploadProgress.value = null
+    }
 
     private val _backendStatus = MutableStateFlow(
         BackendConnectionStatus(isChecking = true),
@@ -231,9 +255,12 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun ingestFromUri(context: Context, uri: Uri, onDone: (DatasetEntity) -> Unit) {
+        if (_uploadProgress.value?.isUploading == true) return
         val uid = activeUserId.value ?: return
         viewModelScope.launch {
-            val fileName = resolveFileName(context, uri) ?: "clinical_dataset.csv"
+            val rawName = resolveFileName(context, uri) ?: "clinical_dataset"
+            val mimeType = context.contentResolver.getType(uri).orEmpty().lowercase()
+            val fileName = ensureSupportedExtension(rawName, mimeType)
             val bytesResult = withContext(Dispatchers.IO) {
                 runCatching {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -245,11 +272,30 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
                     _statusMessage.value = "File exceeds the 10 MB limit."
                     return@onSuccess
                 }
+                if (bytes.isEmpty()) {
+                    _statusMessage.value = "Selected file is empty."
+                    return@onSuccess
+                }
                 ingestBytes(uid, fileName, bytes, onDone)
             }.onFailure { err ->
                 _statusMessage.value = err.message ?: "Failed to read file."
             }
         }
+    }
+
+    private fun ensureSupportedExtension(name: String, mimeType: String): String {
+        val lower = name.lowercase()
+        if (lower.endsWith(".csv") || lower.endsWith(".xlsx") || lower.endsWith(".xls") || lower.endsWith(".json")) {
+            return name
+        }
+        val inferredExt = when {
+            mimeType.contains("json") -> ".json"
+            mimeType.contains("spreadsheetml") -> ".xlsx"
+            mimeType.contains("ms-excel") -> ".xls"
+            mimeType.contains("csv") || mimeType.contains("text/plain") -> ".csv"
+            else -> ".csv"
+        }
+        return "$name$inferredExt"
     }
 
     private fun ingestBytes(

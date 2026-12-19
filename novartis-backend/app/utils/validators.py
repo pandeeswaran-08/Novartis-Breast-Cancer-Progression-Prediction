@@ -8,7 +8,7 @@ import uuid
 
 from app.core.exceptions import DatasetValidationException, InvalidFileException
 
-ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls"}
+ALLOWED_EXTENSIONS = {".csv", ".xlsx", ".xls", ".json"}
 
 _ZIP_MAGIC = b"PK\x03\x04"
 _OLE2_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -35,7 +35,7 @@ def extract_and_validate_extension(filename: str) -> str:
     _, ext = os.path.splitext(filename.lower())
     if ext not in ALLOWED_EXTENSIONS:
         raise InvalidFileException(
-            message=f"Unsupported file extension '{ext or 'none'}'. Allowed: .csv, .xlsx, .xls",
+            message=f"Unsupported file extension '{ext or 'none'}'. Allowed: .csv, .xlsx, .xls, .json",
             error_code="UNSUPPORTED_FILE_FORMAT",
             status_code=415,
             details=[{"allowed_extensions": sorted(ALLOWED_EXTENSIONS)}],
@@ -83,6 +83,14 @@ def validate_file_magic_bytes(raw_bytes: bytes, extension: str) -> None:
         if b"\x00" in raw_bytes[:4096]:
             raise InvalidFileException(
                 message="CSV file appears to contain binary null bytes",
+                error_code="INVALID_FILE_SIGNATURE",
+                status_code=400,
+            )
+    elif extension == ".json":
+        stripped = raw_bytes.lstrip()
+        if not (stripped.startswith(b"[") or stripped.startswith(b"{")):
+            raise InvalidFileException(
+                message="File content does not match valid JSON format",
                 error_code="INVALID_FILE_SIGNATURE",
                 status_code=400,
             )

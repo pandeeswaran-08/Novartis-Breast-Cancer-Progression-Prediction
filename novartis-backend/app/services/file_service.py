@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import threading
 import time
 import uuid
@@ -153,6 +154,29 @@ def parse_tabular_bytes(raw_bytes: bytes, extension: str) -> pd.DataFrame:
                 dtype=str,
                 keep_default_na=False,
             )
+        elif extension == ".json":
+            try:
+                payload = json.loads(raw_bytes.decode("utf-8-sig"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise InvalidFileException(
+                    message="Uploaded JSON file is corrupted or invalid JSON",
+                    error_code="CORRUPTED_FILE",
+                    status_code=400,
+                ) from exc
+            if isinstance(payload, dict):
+                for key in ("data", "records", "rows"):
+                    if isinstance(payload.get(key), list):
+                        payload = payload[key]
+                        break
+                else:
+                    payload = [payload]
+            if not isinstance(payload, list) or not all(isinstance(row, dict) for row in payload):
+                raise InvalidFileException(
+                    message="JSON dataset must be an array of record objects",
+                    error_code="INVALID_DATASET",
+                    status_code=400,
+                )
+            df = pd.DataFrame(payload).fillna("").astype(str)
         else:
             raise InvalidFileException(
                 message=f"Unsupported file format: {extension}",

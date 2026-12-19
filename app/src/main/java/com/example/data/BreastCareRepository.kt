@@ -16,6 +16,8 @@ import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 class BreastCareRepository(
     private val dao: BreastCareDao,
@@ -204,7 +206,7 @@ class BreastCareRepository(
         )
         dao.insertPatientPredictions(novPatients)
 
-        prefs.setActiveUserId(demoUserId)
+        // Do not auto-login; require explicit authentication on app launch.
         prefs.markInitialized()
     }
 
@@ -304,18 +306,70 @@ class BreastCareRepository(
         onUploadProgress: (Float) -> Unit = {},
     ): DatasetEntity {
         val baseUrl = ApiConfig.BASE_URL
-        val format = fileName.substringAfterLast('.', "csv").uppercase(Locale.US)
+        val origFormat = fileName.substringAfterLast('.', "csv").uppercase(Locale.US)
         val sha256 = ClinicalMlEngine.sha256(rawBytes)
         val suffix = ((System.currentTimeMillis() / 100) % 900 + 100).toInt()
         val datasetId = "DS-2026-$suffix"
 
+        // If user uploads a JSON dataset, normalize cleanly into CSV rows without altering values
+        // so it works seamlessly across all server versions.
+        val uploadBytes: ByteArray
+        val uploadName: String
+        val format: String
+        if (origFormat == "JSON") {
+            val converted = convertJsonToCsvBytes(rawBytes)
+            if (converted == null) {
+                val issues = listOf(
+                    QualityIssue(
+                        description = "INVALID_JSON",
+                        detail = "JSON dataset must be a valid array of patient record objects.",
+                        isWarning = false,
+                    ),
+                )
+                val entity = DatasetEntity(
+                    id = datasetId,
+                    userId = userId,
+                    fileName = fileName,
+                    fileFormat = "JSON",
+                    fileSizeBytes = rawBytes.size.toLong(),
+                    sha256Hash = sha256,
+                    rowCount = 0,
+                    columnCount = 0,
+                    detectedFeaturesJson = "[]",
+                    previewRowsJson = "[]",
+                    allRowsJson = "[]",
+                    isValid = false,
+                    matchedFeaturesCount = 0,
+                    requiredFeaturesCount = lastBackendStatus.featureCount.coerceAtLeast(1),
+                    unsupportedColumnsCount = 0,
+                    missingValuesCount = 0,
+                    duplicateIdsCount = 0,
+                    invalidTypesCount = 1,
+                    missingColumnsJson = "[]",
+                    qualityIssuesJson = ClinicalMlEngine.serializeQualityIssues(issues),
+                    backendReferenceId = null,
+                    createdAt = System.currentTimeMillis(),
+                )
+                dao.insertDataset(entity)
+                return entity
+            }
+            uploadBytes = converted
+            uploadName = fileName.substringBeforeLast('.', fileName) + ".csv"
+            format = "JSON"
+        } else {
+            uploadBytes = rawBytes
+            uploadName = fileName
+            format = origFormat
+        }
+
         return try {
             val service = BackendClient.getService(baseUrl)
-            val part = BackendClient.createMultipartFilePart(fileName, rawBytes, onUploadProgress)
+            val part = BackendClient.createMultipartFilePart(uploadName, uploadBytes, onUploadProgress)
             val response = service.uploadDataset(part)
             if (response.isSuccessful && response.body()?.success == true && response.body()?.data != null) {
                 val data = response.body()!!.data!!
-                val previewRows = buildBackendPreviewRows(format, rawBytes, data.rowCount, data.columnCount)
+                val previewFormat = if (format == "JSON") "CSV" else format
+                val previewRows = buildBackendPreviewRows(previewFormat, uploadBytes, data.rowCount, data.columnCount)
                 val issues = data.warnings.map { warning ->
                     QualityIssue(
                         description = "Validation Notice",
@@ -326,8 +380,8 @@ class BreastCareRepository(
                 val entity = DatasetEntity(
                     id = datasetId,
                     userId = userId,
-                    fileName = data.filename,
-                    fileFormat = data.fileFormat,
+                    fileName = fileName,
+                    fileFormat = format,
                     fileSizeBytes = rawBytes.size.toLong(),
                     sha256Hash = sha256,
                     rowCount = data.rowCount,
@@ -614,7 +668,7 @@ class BreastCareRepository(
         val tIdx = headers.indexOf("mean_texture")
         val aIdx = headers.indexOf("mean_area")
         val wrIdx = headers.indexOf("worst_radius")
-        return lines.drop(1).take(4).mapIndexed { index, line ->
+        return lines.drop(1).take(5).mapIndexed { index, line ->
             val cols = line.split(",").map { it.trim() }
             PreviewRow(
                 recordId = "Row #${index + 1}",
@@ -624,6 +678,47 @@ class BreastCareRepository(
                 nodes = cols.getOrNull(wrIdx) ?: cols.getOrNull(3) ?: "-",
             )
         }
+    }
+
+    private fun convertJsonToCsvBytes(rawBytes: ByteArray): ByteArray? {
+        return runCatching {
+            val text = rawBytes.toString(Charsets.UTF_8).trim()
+            if (text.isEmpty()) return null
+            val array: JSONArray = when {
+                text.startsWith("[") -> JSONArray(text)
+                text.startsWith("{") -> {
+                    val obj = JSONObject(text)
+                    obj.optJSONArray("data")
+                        ?: obj.optJSONArray("records")
+                        ?: obj.optJSONArray("rows")
+                        ?: JSONArray().put(obj)
+                }
+                else -> return null
+            }
+            if (array.length() == 0) return null
+            val headers = LinkedHashSet<String>()
+            for (i in 0 until array.length()) {
+                val rowObj = array.optJSONObject(i) ?: return null
+                val keys = rowObj.keys()
+                while (keys.hasNext()) headers.add(keys.next())
+            }
+            if (headers.isEmpty()) return null
+            val sb = StringBuilder()
+            sb.append(headers.joinToString(",")).append('\n')
+            for (i in 0 until array.length()) {
+                val rowObj = array.getJSONObject(i)
+                val vals = headers.map { key ->
+                    val raw = if (rowObj.isNull(key)) "" else rowObj.opt(key)?.toString().orEmpty()
+                    if (raw.contains(',') || raw.contains('"')) {
+                        "\"${raw.replace("\"", "\"\"")}\""
+                    } else {
+                        raw
+                    }
+                }
+                sb.append(vals.joinToString(",")).append('\n')
+            }
+            sb.toString().toByteArray(Charsets.UTF_8)
+        }.getOrNull()
     }
 
     private fun extractMissingColumnsFromError(details: List<Any>?): List<String> {

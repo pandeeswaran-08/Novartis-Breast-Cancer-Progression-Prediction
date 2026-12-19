@@ -256,107 +256,95 @@ fun BreastCareBottomNavBar(
     onSelectTab: (BottomTab) -> Unit,
     hasPredictionHighlight: Boolean = false,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth(),
+    val isDark = LocalClinicalColors.current.isDark
+    val containerColor = if (isDark) Color(0xFF1E222A) else Color.White
+    val borderColor = if (isDark) Color(0xFF2E3440) else Color(0xFFE5EAF0)
+    val activeBgColor = if (isDark) Color(0xFF17384D) else Color(0xFFE3F3FC)
+    val activeTintColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF008CC7)
+    val inactiveTintColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+        Surface(
+            color = containerColor,
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(1.dp, borderColor),
+            shadowElevation = if (isDark) 2.dp else 8.dp,
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BottomTab.entries.forEach { tab ->
                     val selected = tab == currentTab
                     val interactionSource = remember { MutableInteractionSource() }
-                    val pillWidth by animateDpAsState(
-                        targetValue = if (selected) 56.dp else 0.dp,
-                        animationSpec = spring(
-                            dampingRatio = 0.78f,
-                            stiffness = Spring.StiffnessMediumLow,
-                        ),
-                        label = "nav_pill_width",
-                    )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1.0f,
+                        targetValue = if (selected) 1.06f else 1.0f,
                         animationSpec = spring(
-                            dampingRatio = 0.7f,
+                            dampingRatio = 0.75f,
                             stiffness = Spring.StiffnessMedium,
                         ),
                         label = "nav_icon_scale",
                     )
                     val tint by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = tween(160),
+                        targetValue = if (selected) activeTintColor else inactiveTintColor,
+                        animationSpec = tween(180),
                         label = "nav_tint",
                     )
-                    val pillColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = tween(180),
-                        label = "nav_pill_color",
+                    val itemBg by animateColorAsState(
+                        targetValue = if (selected) activeBgColor else Color.Transparent,
+                        animationSpec = tween(200),
+                        label = "nav_item_bg",
                     )
 
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(itemBg)
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = ripple(bounded = true),
                             ) { onSelectTab(tab) }
-                            .padding(vertical = 4.dp)
+                            .padding(vertical = 8.dp, horizontal = 2.dp)
                             .testTag("nav_tab_${tab.route}"),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        Box(
-                            modifier = Modifier.height(30.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(pillWidth)
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(pillColor),
-                            )
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = stringResource(tab.labelRes),
                                 tint = tint,
                                 modifier = Modifier
-                                    .size(21.dp)
+                                    .size(22.dp)
                                     .scale(iconScale),
                             )
                             if (tab == BottomTab.PREDICTIONS && hasPredictionHighlight && !selected) {
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .offset(x = 6.dp, y = 2.dp)
-                                        .size(7.dp)
+                                        .offset(x = 3.dp, y = (-2).dp)
+                                        .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.tertiary),
+                                        .background(activeTintColor),
                                 )
                             }
                         }
                         Text(
                             text = stringResource(tab.labelRes),
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             ),
                             color = tint,
                             maxLines = 1,

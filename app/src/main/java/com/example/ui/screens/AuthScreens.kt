@@ -167,7 +167,7 @@ fun LoginScreen(
                             errorMessage = null
                         },
                         label = { Text("Email Address") },
-                        placeholder = { Text("ananya.sharma@breastcare.org") },
+                        placeholder = { Text("Enter your email") },
                         leadingIcon = { Icon(Icons.Filled.Mail, contentDescription = null) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -241,28 +241,13 @@ fun LoginScreen(
                         Text("Sign In", style = MaterialTheme.typography.labelLarge)
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            email = "ananya.sharma@breastcare.org"
-                            password = "BreastCare2026!"
-                            errorMessage = null
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("fill_demo_credentials_button"),
-                    ) {
-                        Text("Fill Researcher Demo Credentials", style = MaterialTheme.typography.labelMedium)
-                    }
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "New researcher?",
+                            text = "New user?",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

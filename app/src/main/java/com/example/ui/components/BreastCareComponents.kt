@@ -479,13 +479,13 @@ fun ClinicalCard(
 ) {
     Surface(
         color = containerColor,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = if (LocalClinicalColors.current.isDark) 0.dp else 2.dp,
+        shadowElevation = if (LocalClinicalColors.current.isDark) 0.dp else 1.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

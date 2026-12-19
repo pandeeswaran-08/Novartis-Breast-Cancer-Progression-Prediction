@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.config.ApiConfig
 import com.example.ml.ClinicalMlEngine
 import com.example.ml.FeatureContribution
 import com.example.ml.PreviewRow
@@ -22,17 +23,12 @@ class BreastCareRepository(
 ) {
     val darkModeFlow: Flow<Boolean> = prefs.darkModeFlow
     val activeUserIdFlow: Flow<Long?> = prefs.activeUserIdFlow
-    val backendUrlFlow: Flow<String> = prefs.backendUrlFlow
 
     @Volatile
     private var lastBackendStatus: BackendConnectionStatus = BackendConnectionStatus()
 
-    suspend fun setBackendUrl(url: String) {
-        prefs.setBackendUrl(BackendClient.normalizeBaseUrl(url))
-    }
-
     suspend fun checkBackendStatus(): BackendConnectionStatus {
-        val baseUrl = prefs.backendUrlFlow.first()
+        val baseUrl = ApiConfig.BASE_URL
         return runCatching {
             val service = BackendClient.getService(baseUrl)
             val healthResp = service.getHealth()
@@ -40,7 +36,7 @@ class BreastCareRepository(
                 val err = BackendClient.parseError(healthResp)
                 return BackendConnectionStatus(
                     isConnected = false,
-                    baseUrl = baseUrl,
+                    baseUrl = "",
                     errorMessage = err.message,
                 )
             }
@@ -49,7 +45,7 @@ class BreastCareRepository(
             val modelInfo = modelResp.body()?.data
             val status = BackendConnectionStatus(
                 isConnected = true,
-                baseUrl = baseUrl,
+                baseUrl = "",
                 modelLoaded = health.modelLoaded,
                 modelName = "BreastCare Clinical Model",
                 modelVersion = modelInfo?.modelVersion ?: "1.0.0",
@@ -69,8 +65,8 @@ class BreastCareRepository(
         }.getOrElse {
             val offline = BackendConnectionStatus(
                 isConnected = false,
-                baseUrl = baseUrl,
-                errorMessage = "Clinical cloud service is currently unreachable.",
+                baseUrl = "",
+                errorMessage = "Clinical service is currently unavailable.",
             )
             lastBackendStatus = offline
             offline
@@ -307,7 +303,7 @@ class BreastCareRepository(
         rawBytes: ByteArray,
         onUploadProgress: (Float) -> Unit = {},
     ): DatasetEntity {
-        val baseUrl = prefs.backendUrlFlow.first()
+        val baseUrl = ApiConfig.BASE_URL
         val format = fileName.substringAfterLast('.', "csv").uppercase(Locale.US)
         val sha256 = ClinicalMlEngine.sha256(rawBytes)
         val suffix = ((System.currentTimeMillis() / 100) % 900 + 100).toInt()
@@ -420,7 +416,7 @@ class BreastCareRepository(
             val issues = listOf(
                 QualityIssue(
                     description = "SERVICE_UNAVAILABLE",
-                    detail = "Unable to reach the clinical assessment service. Please check your internet connection or verify the service URL in Profile.",
+                    detail = "Unable to reach the clinical assessment service. Please check your internet connection and try again.",
                     isWarning = false,
                 ),
             )
@@ -462,7 +458,7 @@ class BreastCareRepository(
 
         val refId = dataset.backendReferenceId
         if (!refId.isNullOrBlank()) {
-            val baseUrl = prefs.backendUrlFlow.first()
+            val baseUrl = ApiConfig.BASE_URL
             return try {
                 val service = BackendClient.getService(baseUrl)
                 val response = service.createPrediction(PredictRequestDto(uploadReferenceId = refId))
@@ -587,8 +583,7 @@ class BreastCareRepository(
     suspend fun deletePrediction(predictionId: String) {
         if (predictionId.count { it == '-' } >= 4) {
             runCatching {
-                val baseUrl = prefs.backendUrlFlow.first()
-                BackendClient.getService(baseUrl).deletePrediction(predictionId)
+                BackendClient.getService(ApiConfig.BASE_URL).deletePrediction(predictionId)
             }
         }
         dao.deletePatientsForPrediction(predictionId)

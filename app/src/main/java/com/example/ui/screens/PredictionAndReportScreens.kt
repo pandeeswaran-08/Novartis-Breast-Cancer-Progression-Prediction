@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,9 +48,15 @@ import com.example.R
 import com.example.data.PatientPredictionEntity
 import com.example.data.PredictionRecordEntity
 import com.example.ml.ClinicalMlEngine
+import com.example.ui.PredictionRunStatus
 import com.example.ui.components.BreastCareTopBar
 import com.example.ui.components.ClinicalCard
+import com.example.ui.components.ClinicalDisclaimerBanner
+import com.example.ui.components.ConfidenceVisualizationCard
+import com.example.ui.components.FeatureVisualizationCard
 import com.example.ui.components.OutcomeBadge
+import com.example.ui.components.PredictionResultCard
+import com.example.ui.components.PredictionSummaryCard
 import com.example.ui.theme.LocalClinicalColors
 import com.example.ui.theme.MonoMediumStyle
 import com.example.ui.theme.MonoSmallStyle
@@ -132,101 +139,36 @@ fun BatchPredictionSummaryScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Disclaimer Banner
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = prediction.disclaimer.ifBlank {
-                                "Batch summary aggregates validated patient-level records. Tap any record ID to inspect its individual details."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                }
+                // Experimental Decision-Support Disclaimer Banner
+                ClinicalDisclaimerBanner(
+                    text = prediction.disclaimer.ifBlank {
+                        "Experimental decision-support output only. Model predictions and confidence scores are not medical certainty and require review by qualified healthcare professionals."
+                    },
+                )
 
-                // Cohort Summary KPIs
-                ClinicalCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Cohort Breakdown",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = prediction.id,
-                            style = MonoSmallStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                // A. Prediction Result Card
+                PredictionResultCard(
+                    prediction = prediction,
+                    status = PredictionRunStatus.COMPLETED,
+                )
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "Processed",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = prediction.recordCount.toString(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        val isDiagnosticBackend = prediction.overallOutcome.equals("Malignant", ignoreCase = true) ||
-                            prediction.overallOutcome.equals("Benign", ignoreCase = true)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = if (isDiagnosticBackend) "Benign" else "No Prog.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = prediction.noProgressionCount.toString(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = if (isDiagnosticBackend) "Malignant" else "Progression",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = prediction.progressionCount.toString(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = clinical.onWarningContainer,
-                            )
-                        }
-                    }
-                }
+                // B. Confidence Visualization Card
+                ConfidenceVisualizationCard(
+                    confidencePct = prediction.primaryProbabilityPct,
+                    outcomeLabel = prediction.overallOutcome,
+                )
+
+                // C. Prediction Summary Card
+                val isDiagnosticBackend = prediction.overallOutcome.equals("Malignant", ignoreCase = true) ||
+                    prediction.overallOutcome.equals("Benign", ignoreCase = true)
+                PredictionSummaryCard(
+                    totalCount = prediction.recordCount,
+                    benignCount = prediction.noProgressionCount,
+                    malignantCount = prediction.progressionCount,
+                    benignLabel = if (isDiagnosticBackend) "Benign" else "No Prog.",
+                    malignantLabel = if (isDiagnosticBackend) "Malignant" else "Progression",
+                    recentActivityText = "Dataset: ${prediction.datasetName} · ${prediction.displayDate}",
+                )
 
                 // Individual Patient Record Predictions
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -363,7 +305,9 @@ fun PatientXaiDetailScreen(
             return
         }
 
-        val contributions = ClinicalMlEngine.deserializeContributions(patient.contributionsJson)
+        val contributions = remember(patient.contributionsJson) {
+            ClinicalMlEngine.deserializeContributions(patient.contributionsJson)
+        }
 
         Box(
             modifier = Modifier
@@ -472,60 +416,18 @@ fun PatientXaiDetailScreen(
                     }
                 }
 
-                // Feature Attributions
-                ClinicalCard {
-                    Text(
-                        text = "Clinical Assessment Indicators",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Positive values increase estimated progression risk; negative values decrease risk.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                // B. Confidence Visualization Card
+                ConfidenceVisualizationCard(
+                    confidencePct = patient.probabilityPct,
+                    outcomeLabel = patient.outcome,
+                )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        contributions.forEach { contrib ->
-                            val positive = contrib.impact >= 0.0
-                            val sign = if (positive) "+" else ""
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = contrib.featureLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "$sign${String.format(Locale.US, "%.2f", contrib.impact)}",
-                                        style = MonoSmallStyle,
-                                        color = if (positive) {
-                                            clinical.onWarningContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.tertiary
-                                        },
-                                    )
-                                }
-                                LinearProgressIndicator(
-                                    progress = { (abs(contrib.impact) / 0.45).toFloat().coerceIn(0.08f, 1f) },
-                                    color = if (positive) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.tertiary
-                                    },
-                                    trackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(999.dp)),
-                                )
-                            }
-                        }
-                    }
-                }
+                // D. Feature Visualization Card (Horizontal Bar Chart)
+                FeatureVisualizationCard(
+                    title = "Clinical Assessment Indicators",
+                    subtitle = "Relative indicator values supporting this assessment. For professional medical interpretation only.",
+                    items = contributions,
+                )
 
                 Button(
                     onClick = { onOpenPdfReport(predictionId) },

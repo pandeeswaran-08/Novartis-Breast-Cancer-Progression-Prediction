@@ -1,5 +1,6 @@
 package com.example.network
 
+import com.example.config.ApiConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.MediaType
@@ -51,9 +52,9 @@ object BackendClient {
             level = HttpLoggingInterceptor.Level.BASIC
         }
         OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS)
+            .connectTimeout(ApiConfig.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(ApiConfig.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(ApiConfig.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .addInterceptor(logger)
             .build()
     }
@@ -74,7 +75,7 @@ object BackendClient {
         return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
     }
 
-    fun getService(rawBaseUrl: String): BackendApiService {
+    fun getService(rawBaseUrl: String = ApiConfig.BASE_URL): BackendApiService {
         val normalized = normalizeBaseUrl(rawBaseUrl)
         val existing = cachedService
         if (existing != null && cachedUrl == normalized) {

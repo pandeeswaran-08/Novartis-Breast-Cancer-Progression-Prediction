@@ -196,7 +196,6 @@ private fun AuthenticatedShell(viewModel: BreastCareViewModel) {
     val historyFilter by viewModel.historyDateFilter.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val backendStatus by viewModel.backendStatus.collectAsStateWithLifecycle()
-    val backendUrl by viewModel.backendUrl.collectAsStateWithLifecycle()
 
     LaunchedEffect(statusMessage) {
         statusMessage?.let { msg ->
@@ -305,7 +304,6 @@ private fun AuthenticatedShell(viewModel: BreastCareViewModel) {
                             backendStatus = backendStatus,
                             isDarkMode = isDarkMode,
                             onToggleDarkMode = viewModel::toggleDarkMode,
-                            onRefreshBackend = viewModel::refreshBackendStatus,
                             onOpenUpload = { navigateToTab(BottomTab.UPLOAD) },
                             onOpenBatchSummary = { predId ->
                                 viewModel.selectPrediction(predId)
@@ -398,13 +396,9 @@ private fun AuthenticatedShell(viewModel: BreastCareViewModel) {
                             user = currentUser,
                             datasetCount = datasets.size,
                             predictionCount = predictions.size,
-                            backendUrl = backendUrl,
-                            backendStatus = backendStatus,
                             isDarkMode = isDarkMode,
                             onToggleDarkMode = viewModel::toggleDarkMode,
                             onSetDarkMode = viewModel::setDarkMode,
-                            onUpdateBackendUrl = viewModel::updateBackendUrl,
-                            onRefreshBackend = viewModel::refreshBackendStatus,
                             onEditProfile = { navController.navigate(Routes.EDIT_PROFILE) },
                             onDeleteDatasets = viewModel::deleteAllDatasets,
                             onDeletePredictions = viewModel::deleteAllPredictions,

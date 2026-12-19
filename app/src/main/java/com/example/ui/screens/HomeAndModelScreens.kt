@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +50,7 @@ import com.example.network.BackendConnectionStatus
 import com.example.ui.components.BreastCareTopBar
 import com.example.ui.components.ClinicalCard
 import com.example.ui.components.OutcomeBadge
+import com.example.ui.components.PredictionSummaryCard
 import com.example.ui.components.StatusPillBadge
 import com.example.ui.theme.LocalClinicalColors
 import com.example.ui.theme.MonoMediumStyle
@@ -63,7 +65,6 @@ fun HomeDashboardScreen(
     backendStatus: BackendConnectionStatus,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
-    onRefreshBackend: () -> Unit,
     onOpenUpload: () -> Unit,
     onOpenBatchSummary: (String) -> Unit,
     onOpenPdfReport: (String) -> Unit,
@@ -71,6 +72,9 @@ fun HomeDashboardScreen(
 ) {
     val clinical = LocalClinicalColors.current
     val latestPrediction = predictions.firstOrNull()
+    val totalRecordsAssessed = remember(predictions) { predictions.sumOf { it.recordCount } }
+    val totalBenign = remember(predictions) { predictions.sumOf { it.noProgressionCount } }
+    val totalMalignant = remember(predictions) { predictions.sumOf { it.progressionCount } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         BreastCareTopBar(
@@ -94,44 +98,19 @@ fun HomeDashboardScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // Hero Clinical Console Banner
+                // Hero Clinical Overview Card (clean solid surface)
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = clinical.deepMedicalNavy,
-                    shadowElevation = if (clinical.isDark) 0.dp else 3.dp,
+                    shadowElevation = if (clinical.isDark) 0.dp else 1.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        clinical.deepMedicalNavy,
-                                        Color(0xFF1D325A),
-                                    ),
-                                ),
-                            )
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        val badgeText = when {
-                            backendStatus.isChecking -> "Connecting to Clinical Service..."
-                            backendStatus.isConnected -> "Clinical Cloud Connected · v${backendStatus.modelVersion}"
-                            else -> "Offline · Local Review Mode"
-                        }
-                        Surface(
-                            onClick = onRefreshBackend,
-                            color = Color.Transparent,
-                        ) {
-                            StatusPillBadge(
-                                text = badgeText,
-                                containerColor = if (backendStatus.isConnected) Color(0xFF00504A) else Color(0xFF475569),
-                                contentColor = Color(0xFFE2E8F0),
-                                isMono = true,
-                            )
-                        }
                         Text(
-                            text = "Welcome, ${user?.fullName ?: "Researcher"}",
+                            text = "Welcome, ${user?.fullName ?: "Doctor"}",
                             style = MaterialTheme.typography.headlineMedium,
                             color = Color.White,
                         )
@@ -205,6 +184,20 @@ fun HomeDashboardScreen(
                         value = String.format(Locale.US, "%.1f%%", backendStatus.accuracy * 100.0),
                         accentColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Overall Prediction Summary Card
+                if (predictions.isNotEmpty()) {
+                    PredictionSummaryCard(
+                        totalCount = totalRecordsAssessed,
+                        benignCount = totalBenign,
+                        malignantCount = totalMalignant,
+                        benignLabel = "Low Risk / Benign",
+                        malignantLabel = "Flagged / Malignant",
+                        recentActivityText = latestPrediction?.let {
+                            "Latest: ${it.datasetName} (${it.displayDate}) · ${it.recordCount} record(s)"
+                        },
                     )
                 }
 
@@ -502,7 +495,7 @@ fun ModelEvaluationScreen(
                             )
                         }
                         StatusPillBadge(
-                            text = if (backendStatus.isConnected) "Cloud Active" else "Verified",
+                            text = "Verified",
                             containerColor = clinical.noProgressionContainer,
                             contentColor = clinical.onNoProgressionContainer,
                             isMono = true,

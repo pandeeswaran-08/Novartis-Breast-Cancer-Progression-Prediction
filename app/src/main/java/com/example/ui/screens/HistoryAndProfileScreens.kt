@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.PredictionRecordEntity
 import com.example.data.UserEntity
-import com.example.network.BackendConnectionStatus
 import com.example.ui.HistoryDateFilter
 import com.example.ui.components.BreastCareTopBar
 import com.example.ui.components.ClinicalCard
@@ -301,13 +300,9 @@ fun ProfileSettingsScreen(
     user: UserEntity?,
     datasetCount: Int,
     predictionCount: Int,
-    backendUrl: String,
-    backendStatus: BackendConnectionStatus,
     isDarkMode: Boolean,
     onToggleDarkMode: () -> Unit,
     onSetDarkMode: (Boolean) -> Unit,
-    onUpdateBackendUrl: (String) -> Unit,
-    onRefreshBackend: () -> Unit,
     onEditProfile: () -> Unit,
     onDeleteDatasets: () -> Unit,
     onDeletePredictions: () -> Unit,
@@ -316,7 +311,6 @@ fun ProfileSettingsScreen(
 ) {
     val clinical = LocalClinicalColors.current
     var confirmAction by remember { mutableStateOf<String?>(null) }
-    var urlInput by remember(backendUrl) { mutableStateOf(backendUrl) }
 
     if (confirmAction != null) {
         val (title, body, action) = when (confirmAction) {
@@ -453,66 +447,50 @@ fun ProfileSettingsScreen(
                     }
                 }
 
-                // Clinical Service Connection
-                SectionHeader("Clinical Cloud Service")
+                // Account Information
+                SectionHeader("Account Information")
                 GroupedListCard {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = if (backendStatus.isChecking) {
-                                    "Connecting to clinical service..."
-                                } else if (backendStatus.isConnected) {
-                                    "Clinical Cloud Connected · v${backendStatus.modelVersion}"
-                                } else {
-                                    "Offline · ${backendStatus.errorMessage ?: "Service unreachable"}"
-                                },
-                                style = MonoSmallStyle,
-                                color = if (backendStatus.isConnected) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    clinical.onWarningContainer
-                                },
-                                modifier = Modifier.weight(1f),
+                                text = datasetCount.toString(),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Datasets",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-
-                        OutlinedTextField(
-                            value = urlInput,
-                            onValueChange = { urlInput = it },
-                            label = { Text("Clinical Service Endpoint") },
-                            placeholder = { Text("https://...") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Button(
-                                onClick = { onUpdateBackendUrl(urlInput) },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp),
-                            ) {
-                                Text("Save & Connect", style = MaterialTheme.typography.labelMedium)
-                            }
-                            OutlinedButton(
-                                onClick = onRefreshBackend,
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.height(44.dp),
-                            ) {
-                                Text("Check Status", style = MaterialTheme.typography.labelMedium)
-                            }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = predictionCount.toString(),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Assessments",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "Active",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                            Text(
+                                text = "Status",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

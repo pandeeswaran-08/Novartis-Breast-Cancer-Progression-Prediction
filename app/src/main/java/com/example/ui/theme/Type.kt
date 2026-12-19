@@ -1,168 +1,148 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.example.R
 
-@OptIn(ExperimentalTextApi::class)
-val ManropeFontFamily = FontFamily(
-    Font(
-        resId = R.font.manrope,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
-    ),
-    Font(
-        resId = R.font.manrope,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500)),
-    ),
-    Font(
-        resId = R.font.manrope,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600)),
-    ),
-    Font(
-        resId = R.font.manrope,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
-    ),
-    Font(
-        resId = R.font.manrope,
-        weight = FontWeight.ExtraBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(800)),
-    ),
-)
+/**
+ * Unified Android-native Roboto typography system.
+ * Uses `sp` units to respect system font scaling and accessibility settings.
+ */
+val AppFontFamily: FontFamily = FontFamily.SansSerif
 
-val FragmentMonoFontFamily = FontFamily(
-    Font(R.font.fragment_mono, FontWeight.Normal),
-)
-
+/** Tabular numeric styles (still Roboto) for clean alignment of metrics and reference IDs. */
 val MonoLargeStyle = TextStyle(
-    fontFamily = FragmentMonoFontFamily,
-    fontWeight = FontWeight.Normal,
+    fontFamily = AppFontFamily,
+    fontWeight = FontWeight.Medium,
     fontSize = 14.sp,
     lineHeight = 20.sp,
-    letterSpacing = (-0.15).sp,
-    fontFeatureSettings = "tnum, zero",
+    letterSpacing = 0.sp,
+    fontFeatureSettings = "tnum",
 )
 
 val MonoMediumStyle = TextStyle(
-    fontFamily = FragmentMonoFontFamily,
-    fontWeight = FontWeight.Normal,
+    fontFamily = AppFontFamily,
+    fontWeight = FontWeight.Medium,
     fontSize = 13.sp,
     lineHeight = 18.sp,
-    letterSpacing = 0.sp,
-    fontFeatureSettings = "tnum, zero",
+    letterSpacing = 0.1.sp,
+    fontFeatureSettings = "tnum",
 )
 
 val MonoSmallStyle = TextStyle(
-    fontFamily = FragmentMonoFontFamily,
-    fontWeight = FontWeight.Normal,
-    fontSize = 11.5.sp,
-    lineHeight = 15.sp,
+    fontFamily = AppFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
     letterSpacing = 0.2.sp,
-    fontFeatureSettings = "tnum, zero",
+    fontFeatureSettings = "tnum",
 )
 
 val BreastCareTypography = Typography(
+    // Display: Large dashboard metrics and hero headings
     displayLarge = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.4).sp,
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.25).sp,
+        fontFeatureSettings = "tnum",
     ),
-    // Screen titles: 24sp, Primary weight: 600 (SemiBold), Manrope
+    displayMedium = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.2).sp,
+    ),
+    // Heading: Screen titles
     headlineLarge = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
         fontSize = 22.sp,
         lineHeight = 28.sp,
-        letterSpacing = (-0.25).sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = (-0.15).sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = (-0.1).sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
         letterSpacing = 0.sp,
     ),
-    titleSmall = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 19.sp,
+    headlineMedium = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = 0.sp,
+    ),
+    // Title: Card headings & section titles
+    headlineSmall = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.05.sp,
     ),
-    // Body: 14sp Manrope
-    bodyLarge = TextStyle(
-        fontFamily = ManropeFontFamily,
+    titleLarge = TextStyle(
+        fontFamily = AppFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.sp,
     ),
+    titleMedium = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.1.sp,
+    ),
+    titleSmall = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp,
+    ),
+    // Body: Normal descriptions
+    bodyLarge = TextStyle(
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.15.sp,
+    ),
     bodyMedium = TextStyle(
-        fontFamily = ManropeFontFamily,
+        fontFamily = AppFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.05.sp,
+        letterSpacing = 0.15.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = ManropeFontFamily,
+        fontFamily = AppFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
+        fontSize = 13.sp,
         lineHeight = 18.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = 0.2.sp,
     ),
-    // Primary weight 600 across action & UI labels
+    // Label: Buttons, input fields, metadata & captions
     labelLarge = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
         fontSize = 12.5.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.15.sp,
+        letterSpacing = 0.25.sp,
     ),
     labelSmall = TextStyle(
-        fontFamily = ManropeFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = AppFontFamily,
+        fontWeight = FontWeight.Medium,
         fontSize = 11.5.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.25.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.35.sp,
     ),
 )

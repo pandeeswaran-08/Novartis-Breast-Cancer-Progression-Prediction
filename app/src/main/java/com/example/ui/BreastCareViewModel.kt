@@ -38,6 +38,13 @@ enum class HistoryDateFilter(val label: String) {
     THIS_MONTH("This Month"),
 }
 
+enum class PredictionRunStatus {
+    IDLE,
+    PROCESSING,
+    COMPLETED,
+    FAILED,
+}
+
 data class UploadProgressUiState(
     val fileName: String = "",
     val fileSizeLabel: String = "",
@@ -65,16 +72,13 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
         initialValue = null,
     )
 
-    val backendUrl: StateFlow<String> = repository.backendUrlFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = BuildConfig.DEFAULT_BACKEND_URL,
-    )
-
     private val _backendStatus = MutableStateFlow(
-        BackendConnectionStatus(isChecking = true, baseUrl = BuildConfig.DEFAULT_BACKEND_URL),
+        BackendConnectionStatus(isChecking = true),
     )
     val backendStatus: StateFlow<BackendConnectionStatus> = _backendStatus.asStateFlow()
+
+    private val _predictionRunStatus = MutableStateFlow(PredictionRunStatus.IDLE)
+    val predictionRunStatus: StateFlow<PredictionRunStatus> = _predictionRunStatus.asStateFlow()
 
     val currentUser: StateFlow<UserEntity?> = activeUserId.flatMapLatest { uid ->
         if (uid == null) flowOf(null) else repository.observeUser(uid)
@@ -164,20 +168,13 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun refreshBackendStatus() {
+        if (_backendStatus.value.isChecking && _backendStatus.value.isConnected) return
         viewModelScope.launch {
             _backendStatus.value = _backendStatus.value.copy(isChecking = true, errorMessage = null)
             val status = withContext(Dispatchers.IO) {
                 repository.checkBackendStatus()
             }
             _backendStatus.value = status
-        }
-    }
-
-    fun updateBackendUrl(rawUrl: String) {
-        viewModelScope.launch {
-            repository.setBackendUrl(rawUrl)
-            refreshBackendStatus()
-            _statusMessage.value = "Clinical service endpoint updated. Verifying connection..."
         }
     }
 
@@ -291,18 +288,22 @@ class BreastCareViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun runPrediction(datasetId: String, onSuccess: (PredictionRecordEntity) -> Unit) {
+        if (_isRunningInference.value) return
         val uid = activeUserId.value ?: return
         viewModelScope.launch {
             _isRunningInference.value = true
+            _predictionRunStatus.value = PredictionRunStatus.PROCESSING
             val result = withContext(Dispatchers.IO) {
                 repository.runPredictionForDataset(uid, datasetId)
             }
             _isRunningInference.value = false
             result.onSuccess { pred ->
+                _predictionRunStatus.value = PredictionRunStatus.COMPLETED
                 _selectedPredictionId.value = pred.id
                 onSuccess(pred)
             }.onFailure { err ->
-                _statusMessage.value = err.message ?: "Inference failed."
+                _predictionRunStatus.value = PredictionRunStatus.FAILED
+                _statusMessage.value = err.message ?: "Assessment could not be completed."
             }
         }
     }
